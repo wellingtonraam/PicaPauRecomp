@@ -3,6 +3,7 @@
 #include "game_spec.h"
 #include "genesis_runtime.h"
 #include "picapau_video.h"
+#include "picapau_options.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +38,10 @@ const GameSpec g_game_spec = {
     .boxart = "boxart.tga",
     .video = &picapau_video,
     .video_default = "off",
+    .load_settings = picapau_options_load,
+#if RECOMP_LAUNCHER
+    .mods = picapau_options_mods,
+#endif
     .expected_rom_crc32 = 0x7B2E416Du,
     .expected_rom_size = 1048576u,
     .call_entry_point = title_entry,

@@ -64,6 +64,7 @@ static bool hud_anchor(void *user, int x, int y, uint8_t size, uint16_t attr)
     return c->view.anchor_shift != 0;
 }
 void picapau_video_set_ghosts(int on) { s_ghosts_on = on != 0; }
+int picapau_video_ghosts(void) { return s_ghosts_on; }
 void picapau_video_set_hud(int mode) { if (mode >= 0 && mode <= 2) s_hud = mode; }
 int picapau_video_hud(void) { return s_hud; }
 

@@ -1,0 +1,208 @@
+/* picapau_options.c — Pica-Pau presentation options in the launcher's Mods
+ * page, persisted in picapau.ini next to settings.ini.
+ *
+ *   [presentation]
+ *   hud = edges | safe | original
+ *   ghosts = 1 | 0
+ *
+ * Environment variables PICAPAU_HUD / PICAPAU_GHOSTS still override the file
+ * (picapau_spec.c), so scripted tests keep working. Presentation only.
+ */
+#include "picapau_options.h"
+#include "picapau_video.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static char s_ini[1024];
+
+static const char *hud_name(int m)
+{
+    return m == PICAPAU_HUD_ORIGINAL ? "original" : m == PICAPAU_HUD_SAFE ? "safe" : "edges";
+}
+static int hud_index(const char *v)
+{
+    if (!v) return -1;
+    if (!strcmp(v, "edges")) return PICAPAU_HUD_EDGES;
+    if (!strcmp(v, "safe")) return PICAPAU_HUD_SAFE;
+    if (!strcmp(v, "original")) return PICAPAU_HUD_ORIGINAL;
+    return -1;
+}
+
+static void trim(char *s)
+{
+    char *e = s + strlen(s);
+    while (e > s && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' ' || e[-1] == '\t')) *--e = 0;
+    char *b = s;
+    while (*b == ' ' || *b == '\t') ++b;
+    if (b != s) memmove(s, b, strlen(b) + 1);
+}
+
+void picapau_options_load(const char *settings_path)
+{
+    s_ini[0] = 0;
+    if (settings_path && *settings_path) {
+        const char *slash = strrchr(settings_path, '/');
+        const char *bslash = strrchr(settings_path, '\\');
+        if (bslash && (!slash || bslash > slash)) slash = bslash;
+        size_t dir = slash ? (size_t)(slash - settings_path) + 1 : 0;
+        if (dir + sizeof "picapau.ini" < sizeof s_ini) {
+            memcpy(s_ini, settings_path, dir);
+            memcpy(s_ini + dir, "picapau.ini", sizeof "picapau.ini");
+        }
+    } else {
+        snprintf(s_ini, sizeof s_ini, "picapau.ini");
+    }
+    FILE *f = fopen(s_ini, "rb");
+    if (!f) return;
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        trim(line);
+        char *eq = strchr(line, '=');
+        if (!eq || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
+        *eq = 0;
+        char *key = line, *val = eq + 1;
+        trim(key); trim(val);
+        if (!strcmp(key, "hud")) { int m = hud_index(val); if (m >= 0) picapau_video_set_hud(m); }
+        else if (!strcmp(key, "ghosts")) picapau_video_set_ghosts(atoi(val) != 0);
+    }
+    fclose(f);
+}
+
+int picapau_options_save(void)
+{
+    if (!s_ini[0]) return 0;
+    FILE *f = fopen(s_ini, "wb");
+    if (!f) return 0;
+    fprintf(f, "# Pica-Pau Recomp: opcoes de apresentacao (editaveis pelo configurador)\n"
+               "[presentation]\nhud = %s\nghosts = %d\n",
+            hud_name(picapau_video_hud()), picapau_video_ghosts());
+    return fclose(f) == 0;
+}
+
+#if RECOMP_LAUNCHER
+#include "app_launcher.h"
+
+#define COPY(dst, src) snprintf((dst), sizeof(dst), "%s", (src))
+#define PKG "picapau-presentation"
+
+static RecompLauncherCModProvider s_base, s_wrap;
+static int s_staged_hud = -1, s_staged_ghosts = -1;
+static char s_err[256];
+
+static int staged_hud(void) { return s_staged_hud >= 0 ? s_staged_hud : picapau_video_hud(); }
+static int staged_ghosts(void) { return s_staged_ghosts >= 0 ? s_staged_ghosts : picapau_video_ghosts(); }
+
+static int base_count(void *ctx) { return s_base.feature_count ? s_base.feature_count(ctx) : 0; }
+static int own(const char *pkg) { return pkg && !strcmp(pkg, PKG); }
+
+static int w_count(void *ctx) { return base_count(ctx) + 2; }
+
+static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
+{
+    int n = base_count(ctx);
+    if (i < n) return s_base.feature_get(ctx, i, out);
+    if (!out || i > n + 1) return 0;
+    memset(out, 0, sizeof *out);
+    COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: widescreen");
+    COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
+    COPY(out->group, "Presentation");
+    if (i == n) {
+        COPY(out->id, "hud"); COPY(out->name, "HUD nas bordas (widescreen)");
+        COPY(out->description, "Leva pontos, dinheiro, vidas e energia para as bordas da tela larga. "
+             "Desligado mantem o HUD na posicao original do Mega Drive. So muda a imagem.");
+        out->enabled = staged_hud() != PICAPAU_HUD_ORIGINAL;
+        out->option_count = 1;
+        COPY(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "Area segura 16:9" :
+             staged_hud() == PICAPAU_HUD_EDGES ? "Bordas da tela" : "Posicao original");
+    } else {
+        COPY(out->id, "ghosts"); COPY(out->name, "Previa de objetos nas margens");
+        COPY(out->description, "Mostra nas margens os inimigos e itens que o jogo ainda nao criou, "
+             "sem ativa-los. O objeto real nasce no mesmo ponto quando entra no alcance do jogo.");
+        out->enabled = staged_ghosts();
+        COPY(out->status, out->enabled ? "Ligada" : "Desligada");
+    }
+    out->quick = 1;
+    return 1;
+}
+
+static int w_option(void *ctx, const char *pkg, const char *feat, int i, RecompLauncherCModOption *out)
+{
+    if (!own(pkg)) return s_base.feature_option_get ? s_base.feature_option_get(ctx, pkg, feat, i, out) : 0;
+    if (!out || i != 0 || !feat || strcmp(feat, "hud")) return 0;
+    memset(out, 0, sizeof *out);
+    out->type = RECOMP_MOD_OPTION_CHOICE; out->step = 1; out->choice_count = 2;
+    COPY(out->id, "mode"); COPY(out->label, "Posicao do HUD");
+    COPY(out->description, "Bordas da tela, ou limitado a uma area 16:9 no centro.");
+    COPY(out->value, staged_hud() == PICAPAU_HUD_SAFE ? "safe" : "edges");
+    COPY(out->default_value, "edges");
+    return 1;
+}
+
+static int w_choice(void *ctx, const char *pkg, const char *feat, const char *opt, int i,
+                    RecompLauncherCModChoice *out)
+{
+    if (!own(pkg))
+        return s_base.feature_choice_get ? s_base.feature_choice_get(ctx, pkg, feat, opt, i, out) : 0;
+    if (!out || !opt || strcmp(opt, "mode") || i < 0 || i > 1) return 0;
+    memset(out, 0, sizeof *out);
+    COPY(out->value, i ? "safe" : "edges");
+    COPY(out->label, i ? "Area segura 16:9" : "Bordas da tela");
+    return 1;
+}
+
+static int w_enable(void *ctx, const char *pkg, const char *feat, int on)
+{
+    if (!own(pkg)) return s_base.feature_enable ? s_base.feature_enable(ctx, pkg, feat, on) : 0;
+    if (feat && !strcmp(feat, "hud")) {
+        if (!on) s_staged_hud = PICAPAU_HUD_ORIGINAL;
+        else if (staged_hud() == PICAPAU_HUD_ORIGINAL) s_staged_hud = PICAPAU_HUD_EDGES;
+        return 1;
+    }
+    if (feat && !strcmp(feat, "ghosts")) { s_staged_ghosts = on != 0; return 1; }
+    return 0;
+}
+
+static int w_set(void *ctx, const char *pkg, const char *feat, const char *opt, const char *val)
+{
+    if (!own(pkg)) return s_base.feature_set_option ? s_base.feature_set_option(ctx, pkg, feat, opt, val) : 0;
+    if (!feat || strcmp(feat, "hud") || !opt || strcmp(opt, "mode")) return 0;
+    int m = hud_index(val);
+    if (m != PICAPAU_HUD_EDGES && m != PICAPAU_HUD_SAFE) return 0;
+    s_staged_hud = m;
+    return 1;
+}
+
+static int w_commit(void *ctx, const char *image)
+{
+    s_err[0] = 0;
+    int ok = s_base.commit ? s_base.commit(ctx, image) : 1;
+    if (s_staged_hud >= 0) picapau_video_set_hud(s_staged_hud);
+    if (s_staged_ghosts >= 0) picapau_video_set_ghosts(s_staged_ghosts);
+    s_staged_hud = s_staged_ghosts = -1;
+    if (!picapau_options_save()) { COPY(s_err, "Nao foi possivel salvar picapau.ini"); ok = 0; }
+    return ok;
+}
+
+static const char *w_error(void *ctx)
+{
+    if (s_err[0]) return s_err;
+    return s_base.last_error ? s_base.last_error(ctx) : "";
+}
+
+const struct RecompLauncherCModProvider *picapau_options_mods(const struct RecompLauncherCModProvider *base)
+{
+    if (!base) return NULL;
+    s_base = *base;
+    s_wrap = *base;
+    s_wrap.feature_count = w_count;
+    s_wrap.feature_get = w_get;
+    s_wrap.feature_option_get = w_option;
+    s_wrap.feature_choice_get = w_choice;
+    s_wrap.feature_enable = w_enable;
+    s_wrap.feature_set_option = w_set;
+    s_wrap.commit = w_commit;
+    s_wrap.last_error = w_error;
+    return &s_wrap;
+}
+#endif

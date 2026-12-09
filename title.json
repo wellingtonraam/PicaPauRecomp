@@ -12,7 +12,8 @@
       "cover": "boxart.tga",
       "sources": [
         "game/picapau_spec.c",
-        "game/picapau_video.c"
+        "game/picapau_video.c",
+        "game/picapau_options.c"
       ],
       "cartridge": {
         "crc32": "7B2E416D",

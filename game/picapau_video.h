@@ -15,3 +15,4 @@ void picapau_video_set_hud(int mode);
 int picapau_video_hud(void);
 /* Inactive preview of objects beyond the game's spawn window (default on). */
 void picapau_video_set_ghosts(int on);
+int picapau_video_ghosts(void);
