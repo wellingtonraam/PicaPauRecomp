@@ -21,6 +21,8 @@
 #include "video/genesis_vdp.h"
 #include "video/genesis_dac.h"
 #include <limits.h>
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -63,8 +65,38 @@ static uint8_t s_cast[SHADOW_DY + 1][1024];   /* ring of sprite masks per row */
  *    row 0) is replaced by a vertical gradient derived from that colour;
  *  - vivid colours: luma-preserving saturation boost (x1.2) on every pixel. */
 static int s_sky_on = 0, s_vivid_on = 0;
+/*  - depth haze: plane B pixels (the far layer) are blended 30% toward a
+ *    pale blue, so the background reads as distant;
+ *  - light: soft light from the top-left (warm glow), slightly brighter top
+ *    and darker bottom, and a vignette at the corners. */
+static int s_depth_on = 0, s_light_on = 0;
+/*  - particles: falling leaves and warm floating motes, anchored to the
+ *    camera with their own parallax (deterministic from the frame count);
+ *  - bloom: soft glow around bright non-HUD sprite pixels;
+ *  - contact shadows: a soft ellipse on the ground under each sprite group.
+ * Bloom and contact shadows are built from the previous frame's pixel
+ * classes (one frame of latency, invisible at 60 Hz). */
+static int s_particles_on = 0, s_bloom_on = 0, s_contact_on = 0;
+enum { FX_W = 1024, FX_H = 240, BL_S = 4, BL_W = FX_W / BL_S, BL_H = FX_H / BL_S };
+enum { CL_SPRITE = 1, CL_FRONT = 2 };
+static uint8_t s_cls[FX_H][FX_W];          /* pixel classes of the frame being drawn */
+static int s_cls_w;
+enum { MAX_GLOW = 12 };
+typedef struct { int cx, cy, r; } Glow;     /* halo around a small floating object */
+static Glow s_glow[MAX_GLOW];
+static int s_nglow;
+enum { MAX_CONTACT = 16 };
+typedef struct { int cx, gy, hw, k; } Contact;   /* centre x, ground y, half width, strength 0..256 */
+static Contact s_contact[MAX_CONTACT];
+static int s_ncontact;
+enum { MAX_PART = 26 };
+typedef struct { int x, y, kind; uint32_t col; int a; } Particle;
+static Particle s_part[MAX_PART];
+static int s_npart;
+static uint8_t s_hudrow[FX_W];
 static int s_sky_idx = -1;
 static uint32_t s_sky_base;
+static int s_scene = 256;   /* scene brightness from the sky colour (fades), 0..256 */
 static PicapauVideoStats s_stats;
 
 /* HUD placement. The stage HUD is sprites (tiles >= $680, palette 1, high
@@ -87,6 +119,16 @@ void picapau_video_set_sky(int on) { s_sky_on = on != 0; }
 int picapau_video_sky(void) { return s_sky_on; }
 void picapau_video_set_vivid(int on) { s_vivid_on = on != 0; }
 int picapau_video_vivid(void) { return s_vivid_on; }
+void picapau_video_set_depth(int on) { s_depth_on = on != 0; }
+int picapau_video_depth(void) { return s_depth_on; }
+void picapau_video_set_light(int on) { s_light_on = on != 0; }
+int picapau_video_light(void) { return s_light_on; }
+void picapau_video_set_particles(int on) { s_particles_on = on != 0; }
+int picapau_video_particles(void) { return s_particles_on; }
+void picapau_video_set_bloom(int on) { s_bloom_on = on != 0; }
+int picapau_video_bloom(void) { return s_bloom_on; }
+void picapau_video_set_contact(int on) { s_contact_on = on != 0; }
+int picapau_video_contact(void) { return s_contact_on; }
 
 static uint32_t mix_rgb(uint32_t a, uint32_t b, int t /* 0..256 */)
 {
@@ -99,7 +141,14 @@ static uint32_t mix_rgb(uint32_t a, uint32_t b, int t /* 0..256 */)
  * a third of the way down, a pale haze near the horizon. */
 static uint32_t sky_color(int y)
 {
-    const uint32_t top = 0xFF2F6FD8u, haze = 0xFFE8F1F6u;
+    /* top and haze derive from the frame's own sky colour, so palette fades
+     * (screen going dark) darken the whole gradient with it */
+    int r = (int)((s_sky_base >> 16) & 255u), g = (int)((s_sky_base >> 8) & 255u), b = (int)(s_sky_base & 255u);
+    int l = (r * 77 + g * 150 + b * 29) >> 8;
+    int tr = r * 3 / 10, tg = g * 6 / 10, tb = b * 115 / 100, hl = l * 5 / 4;
+    tb = tb > 255 ? 255 : tb; hl = hl > 248 ? 248 : hl;
+    const uint32_t top = 0xFF000000u | ((uint32_t)tr << 16) | ((uint32_t)tg << 8) | (uint32_t)tb;
+    const uint32_t haze = mix_rgb(s_sky_base, 0xFF000000u | ((uint32_t)hl << 16) | ((uint32_t)hl << 8) | (uint32_t)hl, 180);
     if (y < 75) return mix_rgb(top, s_sky_base, y * 256 / 75);
     if (y > 160) y = 160;
     return mix_rgb(s_sky_base, haze, (y - 75) * 140 / 85);
@@ -109,6 +158,35 @@ static uint32_t vivid(uint32_t c)
     int r = (int)((c >> 16) & 255u), g = (int)((c >> 8) & 255u), b = (int)(c & 255u);
     int l = (r * 77 + g * 150 + b * 29) >> 8;
     r = l + (r - l) * 6 / 5; g = l + (g - l) * 6 / 5; b = l + (b - l) * 6 / 5;
+    r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+    return (c & 0xFF000000u) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+}
+/* Which layer supplied output pixel i (same priority order as
+ * gvdp_compose_span): 0 backdrop, 1 plane B, 2 plane A, 3 sprite. */
+static int layer_of(const GVDPRasterRow *r, unsigned i)
+{
+    unsigned a = r->plane_a[i], b = r->plane_b[i], so = r->opaque[i];
+    if (so && r->high[i]) return 3;
+    if ((a & 0xC0u) == 0xC0u) return 2;
+    if ((b & 0xC0u) == 0xC0u) return 1;
+    if (so) return 3;
+    if (a & 64u) return 2;
+    if (b & 64u) return 1;
+    return 0;
+}
+/* Light scale for a pixel (256 = unchanged) and warm additive glow. */
+static uint32_t light_px(uint32_t c, int x, int y, int w)
+{
+    int scale = 270 - y * 32 / 224;                  /* ~1.05 top .. ~0.93 bottom */
+    int dx = (x - w / 2) * 256 / (w / 2), dy = (y - 112) * 256 / 112;
+    int d2 = (dx * dx + dy * dy) >> 8;               /* 0 centre .. ~512 corner */
+    if (d2 > 160) scale -= (d2 - 160) * 52 / 352;    /* vignette, up to ~20% */
+    int gx = x - w / 6, gy = y + 40;                 /* glow source above top-left */
+    int g2 = (gx * gx + gy * gy) / 64;
+    int glow = g2 < 1600 ? (1600 - g2) * 22 / 1600 * s_scene / 256 : 0;
+    int r = (int)((c >> 16) & 255u) * scale / 256 + glow;
+    int g = (int)((c >> 8) & 255u) * scale / 256 + glow * 9 / 10;
+    int b = (int)(c & 255u) * scale / 256 + glow * 3 / 5;
     r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
     return (c & 0xFF000000u) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
 }
@@ -298,6 +376,169 @@ static void draw_ghosts(GVDPRasterRow *row, int line, int x0, unsigned n)
     }
 }
 
+/* Build bloom and contact-shadow data from the classes of the frame that
+ * just finished, then clear the class map for the new frame. */
+static void fx_prepare(int width)
+{
+    int w = s_cls_w < width ? s_cls_w : width;
+    s_nglow = 0; s_ncontact = 0;
+    if (w > 0) {
+        /* sprite occupancy on a 4x4 grid, then connected groups (objects) */
+        static uint8_t occ[BL_H][BL_W];
+        static uint16_t stack[BL_H * BL_W];
+        memset(occ, 0, sizeof occ);
+        for (int y = 0; y < FX_H; ++y)
+            for (int x = 0; x < w; ++x)
+                if (s_cls[y][x] & CL_SPRITE) occ[y / BL_S][x / BL_S] = 1;
+        for (int gy0 = 0; gy0 < BL_H; ++gy0) for (int gx0 = 0; gx0 < BL_W; ++gx0) {
+            if (occ[gy0][gx0] != 1) continue;
+            int x0 = gx0, x1 = gx0, y0 = gy0, y1 = gy0, sp = 0;
+            occ[gy0][gx0] = 2; stack[sp++] = (uint16_t)(gy0 * BL_W + gx0);
+            while (sp) {
+                int c = stack[--sp], cy = c / BL_W, cx = c % BL_W;
+                if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+                for (int k = 0; k < 4; ++k) {
+                    int nx = cx + (k == 0) - (k == 1), ny = cy + (k == 2) - (k == 3);
+                    if (nx < 0 || ny < 0 || nx >= BL_W || ny >= BL_H || occ[ny][nx] != 1) continue;
+                    occ[ny][nx] = 2; stack[sp++] = (uint16_t)(ny * BL_W + nx);
+                }
+            }
+            /* exact pixel box */
+            int px0 = x1 * BL_S + BL_S, px1 = x0 * BL_S - 1, py0 = y1 * BL_S + BL_S, py1 = y0 * BL_S - 1;
+            for (int y = y0 * BL_S; y < (y1 + 1) * BL_S && y < FX_H; ++y)
+                for (int x = x0 * BL_S; x < (x1 + 1) * BL_S && x < w; ++x)
+                    if (s_cls[y][x] & CL_SPRITE) {
+                        if (x < px0) px0 = x; if (x > px1) px1 = x; if (y < py0) py0 = y; if (y > py1) py1 = y;
+                    }
+            if (px1 < px0) continue;
+            int bw = px1 - px0 + 1, bh = py1 - py0 + 1, cx = (px0 + px1) / 2;
+            int ground = -1;
+            for (int y = py1 + 1; y < FX_H && y <= py1 + 64; ++y)
+                if (s_cls[y][cx] & CL_FRONT) { ground = y; break; }
+            int h = ground >= 0 ? ground - py1 : 99;
+            if (s_contact_on && ground >= 0 && bw >= 8 && bh >= 24 && s_ncontact < MAX_CONTACT) {
+                Contact *c = &s_contact[s_ncontact++];
+                c->cx = cx; c->gy = ground + 2; c->hw = bw / 2 + 3;
+                c->k = 150 * (64 - h) / 64;
+                if (h > 8) c->hw = c->hw * (96 - h) / 88;
+            }
+            if (s_bloom_on && bw <= 28 && bh <= 24 && py0 > 2 && py1 < 216 && s_nglow < MAX_GLOW) {
+                Glow *g = &s_glow[s_nglow++];
+                g->cx = cx; g->cy = (py0 + py1) / 2; g->r = (bw > bh ? bw : bh) + 6;
+            }
+        }
+    }
+    if (getenv("PICAPAU_FX_DEBUG"))
+        fprintf(stderr, "[FX] w=%d contacts=%d glows=%d\n", w, s_ncontact, s_nglow);
+    memset(s_cls, 0, sizeof s_cls);
+    s_cls_w = width;
+}
+
+/* Particles for this frame: leaves drifting down, motes floating up. */
+static void particles_prepare(int width, int frame)
+{
+    s_npart = 0;
+    if (!s_particles_on) return;
+    const float t = (float)frame;
+    const int camx = s_plan.cam_x;
+    for (int i = 0; i < MAX_PART; ++i) {
+        unsigned h = (unsigned)i * 2654435761u;
+        Particle *p = &s_part[s_npart];
+        int leaf = i < 14;
+        float par = leaf ? 0.9f : 0.5f;                     /* parallax vs camera */
+        int span = width + 64;
+        int bx = (int)(h % 2048u) - (int)((float)camx * par);
+        if (leaf) {
+            float fall = 0.30f + (float)((h >> 11) % 7u) * 0.05f;
+            int y = (int)((float)((h >> 5) % 240u) + t * fall) % 236 - 8;
+            int x = bx + (int)(sinf(t * 0.025f + (float)(h % 97u)) * 10.0f) + (int)(t * 0.12f);
+            x = ((x % span) + span) % span - 32;
+            p->x = x; p->y = y; p->kind = (int)((h >> 3) & 1u) | (((frame / 24 + i) & 1) << 1);
+            p->col = (h >> 7) & 1u ? 0xFFD98A2Eu : 0xFF8CC63Fu;
+            p->a = 230;
+        } else {
+            float rise = 0.10f + (float)((h >> 9) % 5u) * 0.03f;
+            int y = 190 - (int)((float)((h >> 5) % 190u) + t * rise) % 190;
+            int x = bx + (int)(sinf(t * 0.02f + (float)(h % 53u)) * 14.0f);
+            x = ((x % span) + span) % span - 32;
+            p->x = x; p->y = y; p->kind = 4;
+            p->col = 0xFFFFF2B0u;
+            p->a = (int)(110.0f + 80.0f * sinf(t * 0.05f + (float)i));
+        }
+        ++s_npart;
+    }
+}
+static uint32_t add_rgb(uint32_t c, uint32_t g, int a /* 0..256 */)
+{
+    int r = (int)((c >> 16) & 255u) + (int)((g >> 16) & 255u) * a / 256;
+    int gg = (int)((c >> 8) & 255u) + (int)((g >> 8) & 255u) * a / 256;
+    int b = (int)(c & 255u) + (int)(g & 255u) * a / 256;
+    r = r > 255 ? 255 : r; gg = gg > 255 ? 255 : gg; b = b > 255 ? 255 : b;
+    return 0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)gg << 8) | (uint32_t)b;
+}
+/* Post effects on one finished output row (non-HUD pixels only). */
+static void fx_row(uint32_t *out, const uint8_t *hud, int line, int width)
+{
+    if (s_contact_on)
+        for (int i = 0; i < s_ncontact; ++i) {
+            const Contact *c = &s_contact[i];
+            int dy = line - c->gy;
+            if (dy < -3 || dy > 3 || c->k <= 0) continue;
+            for (int x = c->cx - c->hw; x <= c->cx + c->hw; ++x) {
+                if (x < 0 || x >= width || hud[x]) continue;
+                if (line < FX_H && x < FX_W && (s_cls[line][x] & CL_SPRITE)) continue;
+                int dx = (x - c->cx) * 256 / (c->hw + 1);
+                int e = 256 - (dx * dx / 256 + dy * dy * 256 / 16);   /* ellipse falloff */
+                if (e <= 0) continue;
+                int keep = 256 - c->k * e / 256;
+                uint32_t p = out[x];
+                out[x] = 0xFF000000u | ((((p >> 16) & 255u) * (unsigned)keep >> 8) << 16) |
+                         ((((p >> 8) & 255u) * (unsigned)keep >> 8) << 8) | ((p & 255u) * (unsigned)keep >> 8);
+            }
+        }
+    if (s_bloom_on)
+        for (int i = 0; i < s_nglow; ++i) {
+            const Glow *g = &s_glow[i];
+            int dy = line - g->cy;
+            if (dy < -g->r || dy > g->r) continue;
+            for (int x = g->cx - g->r; x <= g->cx + g->r; ++x) {
+                if (x < 0 || x >= width || hud[x]) continue;
+                int dx = x - g->cx, d2 = dx * dx + dy * dy, r2 = g->r * g->r;
+                if (d2 >= r2) continue;
+                int f = 256 - d2 * 256 / r2;                 /* 0..256, quadratic falloff */
+                out[x] = add_rgb(out[x], 0xFFFFE6A0u, f * f / 256 * 80 / 256 * s_scene / 256);
+            }
+        }
+    if (s_particles_on)
+        for (int i = 0; i < s_npart; ++i) {
+            const Particle *p = &s_part[i];
+            if (p->kind == 4) {                             /* soft 5x5 mote */
+                int dy = line - p->y;
+                if (dy < -2 || dy > 2) continue;
+                for (int dx = -2; dx <= 2; ++dx) {
+                    int x = p->x + dx;
+                    if (x < 0 || x >= width || hud[x]) continue;
+                    int d = dx * dx + dy * dy;
+                    int pa = p->a * s_scene / 256;
+                    int a = d == 0 ? pa : d <= 2 ? pa / 2 : d <= 5 ? pa / 5 : 0;
+                    if (a > 0) out[x] = add_rgb(out[x], p->col, a);
+                }
+            } else {                                        /* 3x2 leaf, two poses */
+                int dy = line - p->y;
+                if (dy < 0 || dy > 1) continue;
+                static const uint8_t shape[4][2] = { {0x6, 0x3}, {0x3, 0x6}, {0x7, 0x2}, {0x2, 0x7} };
+                uint8_t m = shape[p->kind & 3][dy];
+                for (int b = 0; b < 3; ++b) {
+                    if (!(m & (4 >> b))) continue;
+                    int x = p->x + b;
+                    if (x < 0 || x >= width || hud[x]) continue;
+                    uint32_t lc = mix_rgb(dy ? mix_rgb(p->col, 0xFF000000u, 60) : p->col, 0xFF000000u, 256 - s_scene);
+                    out[x] = mix_rgb(out[x], lc, p->a);
+                }
+            }
+        }
+}
+
 static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
                      uint32_t *out, int width)
 {
@@ -306,6 +547,8 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
         plan_stage(cv, width);
         plan_ghosts(width);
         memset(s_cast, 0, sizeof s_cast);
+        if (s_bloom_on || s_contact_on) fx_prepare(width);
+        if (s_plan.wide) particles_prepare(width, (int)s_stats.frames);
         ++s_stats.frames;
         if (s_plan.wide) ++s_stats.wide_frames;
         s_stats.checks += s_plan.checks; s_stats.errors += s_plan.errors;
@@ -341,6 +584,7 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
         pal[128 + i] = genesis_dac_cram_to_argb(v->cram[i], GENESIS_DAC_HIGHLIGHT);
     }
     if (s_shadows_on) memset(s_cast[line % (SHADOW_DY + 1)], 0, sizeof s_cast[0]);
+    memset(s_hudrow, 0, sizeof s_hudrow);
     for (int done = 0; done < width; ) {
         unsigned n = (unsigned)(width - done) > 480u ? 480u : (unsigned)(width - done);
         int x0 = done - s_plan.left;
@@ -368,22 +612,43 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
                     cast[done + (int)i] = row.opaque[i] && !hud && idx[i] == sp;
                 }
             }
-            if (s_sky_on && line == 0 && done == 0) {   /* pick the sky index */
+            if (line == 0 && done == 0) {   /* pick the sky index (also gives scene brightness) */
                 unsigned hist[256] = {0}, best = 0;
                 for (unsigned i = 0; i < n; ++i) ++hist[idx[i]];
                 for (unsigned k = 1; k < 256; ++k) if (hist[k] > hist[best]) best = k;
                 s_sky_idx = (hist[best] * 2 > n && best < 64) ? (int)best : -1;
-                if (s_sky_idx >= 0) s_sky_base = pal[best];
+                if (s_sky_idx >= 0) {
+                    s_sky_base = pal[best];
+                    int l = (int)((((s_sky_base >> 16) & 255u) * 77 + ((s_sky_base >> 8) & 255u) * 150 + (s_sky_base & 255u) * 29) >> 8);
+                    s_scene = l >= 180 ? 256 : l * 256 / 180;
+                } else s_scene = 256;
             }
             uint32_t skyc = (s_sky_on && s_sky_idx >= 0) ? sky_color(line) : 0;
+            const int fx_cls = s_bloom_on || s_contact_on;
             for (unsigned i = 0; i < n; ++i) {
                 uint8_t c = idx[i];
                 uint32_t px = c < GVDP_TOTAL_PALETTE ? pal[c] :
                     c >= GVDP_HOST_PALETTE_BASE ? row.host_palette[c - GVDP_HOST_PALETTE_BASE] :
                     0xFF000000u;
-                if (skyc && c == (uint8_t)s_sky_idx) px = skyc;
+                int sky = skyc && c == (uint8_t)s_sky_idx;
+                if (sky) px = skyc;
                 else if (s_vivid_on) px = vivid(px);
-                out[done + (int)i] = px;
+                if (s_depth_on && !sky && layer_of(&row, i) == 1)
+                    px = mix_rgb(px, 0xFFA4BEDEu, 90);
+                int hud = row.opaque[i] && row.high[i] && ((row.sprite[i] >> 4) & 3u) == 1u;
+                int ox = done + (int)i;
+                if (ox < FX_W) {
+                    s_hudrow[ox] = (uint8_t)hud;
+                    if (fx_cls && line < FX_H) {
+                        int lay = layer_of(&row, i);
+                        uint8_t k = 0;
+                        if (lay == 3 && !hud) k |= CL_SPRITE;
+                        else if (lay == 2) k |= CL_FRONT;
+                        s_cls[line][ox] = k;
+                    }
+                }
+                if (s_light_on && !hud) px = light_px(px, ox, line, width);   /* HUD stays as is */
+                out[ox] = px;
             }
         }
         done += (int)n;
@@ -400,6 +665,8 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
             out[x] = (c & 0xFF000000u) | (r << 16) | (g << 8) | b;
         }
     }
+    if ((s_particles_on || s_bloom_on || s_contact_on) && width <= FX_W)
+        fx_row(out, s_hudrow, line, width);
 }
 
 static int configure(const char *mode)

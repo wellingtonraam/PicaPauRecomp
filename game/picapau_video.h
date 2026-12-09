@@ -24,3 +24,15 @@ void picapau_video_set_sky(int on);
 int picapau_video_sky(void);
 void picapau_video_set_vivid(int on);
 int picapau_video_vivid(void);
+/* Remaster look: depth haze on the far layer and soft lighting/vignette. */
+void picapau_video_set_depth(int on);
+int picapau_video_depth(void);
+void picapau_video_set_light(int on);
+int picapau_video_light(void);
+/* Remaster look: particles, bloom on bright sprites, contact shadows. */
+void picapau_video_set_particles(int on);
+int picapau_video_particles(void);
+void picapau_video_set_bloom(int on);
+int picapau_video_bloom(void);
+void picapau_video_set_contact(int on);
+int picapau_video_contact(void);

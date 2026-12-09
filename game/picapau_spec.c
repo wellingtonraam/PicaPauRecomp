@@ -29,6 +29,16 @@ static void frame_post(uint64_t frame_count)
         if (sk) picapau_video_set_sky(atoi(sk) != 0);
         const char *vv = getenv("PICAPAU_VIVID"); /* 1 = vivid colours */
         if (vv) picapau_video_set_vivid(atoi(vv) != 0);
+        const char *dp = getenv("PICAPAU_DEPTH"); /* 1 = depth haze */
+        if (dp) picapau_video_set_depth(atoi(dp) != 0);
+        const char *lt = getenv("PICAPAU_LIGHT"); /* 1 = lighting/vignette */
+        if (lt) picapau_video_set_light(atoi(lt) != 0);
+        const char *pt = getenv("PICAPAU_PARTICLES"); /* 1 = leaves and motes */
+        if (pt) picapau_video_set_particles(atoi(pt) != 0);
+        const char *bl = getenv("PICAPAU_BLOOM");     /* 1 = glow on bright sprites */
+        if (bl) picapau_video_set_bloom(atoi(bl) != 0);
+        const char *ct = getenv("PICAPAU_CONTACT");   /* 1 = contact shadows */
+        if (ct) picapau_video_set_contact(atoi(ct) != 0);
     }
     if (every <= 0 || ++n % (unsigned)every) return;
     PicapauVideoStats s; picapau_video_stats(&s);
