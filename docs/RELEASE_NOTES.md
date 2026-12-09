@@ -1,30 +1,32 @@
-The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*, with optional widescreen and remaster visuals.
+The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*, now with optional gameplay improvements.
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### Install
+### What's new in 1.1.0
+**Gameplay improvements.** Each one is an option and all of them are **off by default**. Turn them on in the launcher under **Mods → Pica-Pau: gameplay**, or press **Esc** during the game.
+- **Larger attack reach:** the peck hits a 15×15 px area at the beak instead of a 5×5 px spot, so you no longer have to walk into enemies to hit them. Pica-Pau's own hit area and the enemies' areas do not change.
+- **Modern jump:** air control like Super Mario World. In the air, Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse. There is no more slingshot launch, and a short press gives a short hop. A full jump keeps the original height and distance.
+- **Hold to attack:** keep the attack button held and Pica-Pau keeps pecking, with no pause between pecks.
+- **Jump on press:** holding the jump button no longer makes him jump again on landing. Release the button and press it again to jump.
+
+**Also new**
+- The remaster effects now work in the original 4:3 too, not only in widescreen.
+- The launcher, the in-game menu, the option texts and the installer are in Brazilian Portuguese when Windows is in Portuguese, and in English otherwise.
+- New program icon and cover art.
+
+Save states and rewind still work exactly with every option. Both netplay players need the same options.
+
+### Install or update
 1. Download `PicaPauRecomp-v…-windows-x64.zip` below.
-2. Extract the whole zip anywhere.
+2. Extract the whole zip anywhere. To update, extract it over the old folder or into a new one.
 3. Open `PicaPauRecomp.exe`.
 4. Click **Select ROM…** and pick your dump.
 
-The ROM is checked and the game is built on your PC in about a minute, then it starts. Later launches start the game directly. You don't need Python, CMake, Visual Studio or a terminal.
-
-### Highlights
-- Native 60 fps, windowed or full screen, at any size.
-- Widescreen up to 16:9, with a preview of objects in the margins and a choice of HUD positions.
-- Remaster options, all presentation only:
-  - sprite and scenery shadows
-  - sky gradient, vivid colours and background depth
-  - lighting with a vignette, and particles
-  - bloom and ground contact shadows (both optional)
-  - an FPS counter
-- An in-game menu (Esc), controller and keyboard remapping, and save states.
-- `recomplauncher.json` for [RecompLauncher](https://recomplauncher.com).
+The ROM is checked and the game is built on your PC in about a minute, then it starts. Your settings and saves are kept.
 
 ### Files
-- `PicaPauRecomp-v…-windows-x64.zip`: the game launcher, prebuilt engine and bundled compiler.
-- `PicaPauRecomp-v…-toolchain-sources.zip`: the source code of the bundled GPL/LGPL toolchain components, as their licences require. Players don't need it.
+- `PicaPauRecomp-v…-windows-x64.zip`: the game launcher, the prebuilt engine and a bundled compiler.
+- `PicaPauRecomp-v…-toolchain-sources.zip`: the source code of the bundled GPL/LGPL toolchain, as its licences require. Players don't need it.
 - `SHA256SUMS.txt`: checksums.
 
 See the [README](https://github.com/wellingtonraam/PicaPauRecomp#readme) for details, credits and legal notices. This is a non-commercial fan project, not affiliated with the rights holders.
