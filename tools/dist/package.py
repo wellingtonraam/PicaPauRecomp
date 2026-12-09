@@ -156,11 +156,31 @@ def main():
     if a.gpl_sources:
         rows = (kit / "licenses/msys2/packages.tsv").read_text(encoding="utf-8").splitlines()[1:]
         spath = out / f"PicaPauRecomp-v{ver}-toolchain-sources.zip"
+        base_url = "https://repo.msys2.org/mingw/sources/"
+        with urllib.request.urlopen(base_url, timeout=120) as r:
+            index = set(re.findall(r'href="([^"]+\.src\.tar\.zst)"', r.read().decode("utf-8", "replace")))
+        split_of = {"libstdc++": "gcc", "libgcc": "gcc", "libwinpthread": "winpthreads",
+                    "gettext-runtime": "gettext"}
+
+        def source_url(pkg, v, url):
+            """Split packages (libgcc, libwinpthread...) come from another source package."""
+            name = url.rsplit("/", 1)[1]
+            if name in index:
+                return url
+            short = pkg.replace("mingw-w64-x86_64-", "")
+            for base in (split_of.get(short), short + "-git"):
+                if base and f"mingw-w64-{base}-{v}.src.tar.zst" in index:
+                    return base_url + f"mingw-w64-{base}-{v}.src.tar.zst"
+            sys.exit(f"source package not found for {pkg} {v}")
+
         with zipfile.ZipFile(spath, "w", zipfile.ZIP_STORED) as z:
             seen = set()
             for row in rows:
                 pkg, v, licence, url = row.split("\t")
-                if url in seen or not re.search(r"GPL|LGPL", licence):
+                if not re.search(r"GPL|LGPL", licence):
+                    continue
+                url = source_url(pkg, v, url)
+                if url in seen:
                     continue
                 seen.add(url)
                 log(f"downloading {url}")
