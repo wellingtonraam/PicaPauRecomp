@@ -16,3 +16,6 @@ int picapau_video_hud(void);
 /* Inactive preview of objects beyond the game's spawn window (default on). */
 void picapau_video_set_ghosts(int on);
 int picapau_video_ghosts(void);
+/* Sprite drop shadows: +2,+2 px, 35%, no blur; HUD excluded (default off). */
+void picapau_video_set_shadows(int on);
+int picapau_video_shadows(void);

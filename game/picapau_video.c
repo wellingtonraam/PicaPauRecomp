@@ -49,6 +49,13 @@ typedef struct { int x, y; uint32_t pieces, tiles; unsigned count, ntiles; } Gho
 static Ghost s_ghost[MAX_GHOSTS];
 static int s_nghost;
 static int s_ghosts_on = 1;
+
+/* Sprite drop shadows (Fase C): silhouettes of the visible non-HUD sprite
+ * pixels, offset (+2,+2) (light from the top-left), 35% darkening, no blur,
+ * applied to non-sprite pixels only. Presentation only. */
+enum { SHADOW_DX = 2, SHADOW_DY = 2, SHADOW_KEEP = 166 /* 65% of 256 */ };
+static int s_shadows_on = 0;
+static uint8_t s_cast[SHADOW_DY + 1][1024];   /* ring of sprite masks per row */
 static PicapauVideoStats s_stats;
 
 /* HUD placement. The stage HUD is sprites (tiles >= $680, palette 1, high
@@ -65,6 +72,8 @@ static bool hud_anchor(void *user, int x, int y, uint8_t size, uint16_t attr)
 }
 void picapau_video_set_ghosts(int on) { s_ghosts_on = on != 0; }
 int picapau_video_ghosts(void) { return s_ghosts_on; }
+void picapau_video_set_shadows(int on) { s_shadows_on = on != 0; }
+int picapau_video_shadows(void) { return s_shadows_on; }
 void picapau_video_set_hud(int mode) { if (mode >= 0 && mode <= 2) s_hud = mode; }
 int picapau_video_hud(void) { return s_hud; }
 
@@ -246,6 +255,7 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
     if (line == 0) {
         plan_stage(cv, width);
         plan_ghosts(width);
+        memset(s_cast, 0, sizeof s_cast);
         ++s_stats.frames;
         if (s_plan.wide) ++s_stats.wide_frames;
         s_stats.checks += s_plan.checks; s_stats.errors += s_plan.errors;
@@ -280,6 +290,7 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
         pal[64 + i] = genesis_dac_cram_to_argb(v->cram[i], GENESIS_DAC_SHADOW);
         pal[128 + i] = genesis_dac_cram_to_argb(v->cram[i], GENESIS_DAC_HIGHLIGHT);
     }
+    if (s_shadows_on) memset(s_cast[line % (SHADOW_DY + 1)], 0, sizeof s_cast[0]);
     for (int done = 0; done < width; ) {
         unsigned n = (unsigned)(width - done) > 480u ? 480u : (unsigned)(width - done);
         int x0 = done - s_plan.left;
@@ -292,6 +303,14 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
             }
             ++s_stats.slice_failures;
         } else {
+            if (s_shadows_on) {
+                uint8_t *cast = s_cast[line % (SHADOW_DY + 1)];
+                for (unsigned i = 0; i < n && done + (int)i < 1024; ++i) {
+                    uint8_t sp = row.sprite[i];
+                    int hud = ((sp >> 4) & 3u) == 1u && row.high[i];
+                    cast[done + (int)i] = row.opaque[i] && !hud && idx[i] == sp;
+                }
+            }
             for (unsigned i = 0; i < n; ++i) {
                 uint8_t c = idx[i];
                 out[done + (int)i] = c < GVDP_TOTAL_PALETTE ? pal[c] :
@@ -300,6 +319,18 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
             }
         }
         done += (int)n;
+    }
+    if (s_shadows_on && line >= SHADOW_DY && width <= 1024) {
+        const uint8_t *cur = s_cast[line % (SHADOW_DY + 1)];
+        const uint8_t *src = s_cast[(line - SHADOW_DY) % (SHADOW_DY + 1)];
+        for (int x = SHADOW_DX; x < width; ++x) {
+            if (!src[x - SHADOW_DX] || cur[x]) continue;
+            uint32_t c = out[x];
+            uint32_t r = ((c >> 16) & 255u) * SHADOW_KEEP >> 8;
+            uint32_t g = ((c >> 8) & 255u) * SHADOW_KEEP >> 8;
+            uint32_t b = (c & 255u) * SHADOW_KEEP >> 8;
+            out[x] = (c & 0xFF000000u) | (r << 16) | (g << 8) | b;
+        }
     }
 }
 

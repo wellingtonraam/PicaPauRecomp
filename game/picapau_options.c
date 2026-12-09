@@ -4,6 +4,7 @@
  *   [presentation]
  *   hud = edges | safe | original
  *   ghosts = 1 | 0
+ *   shadows = 0 | 1
  *
  * Environment variables PICAPAU_HUD / PICAPAU_GHOSTS still override the file
  * (picapau_spec.c), so scripted tests keep working. Presentation only.
@@ -65,6 +66,7 @@ void picapau_options_load(const char *settings_path)
         trim(key); trim(val);
         if (!strcmp(key, "hud")) { int m = hud_index(val); if (m >= 0) picapau_video_set_hud(m); }
         else if (!strcmp(key, "ghosts")) picapau_video_set_ghosts(atoi(val) != 0);
+        else if (!strcmp(key, "shadows")) picapau_video_set_shadows(atoi(val) != 0);
     }
     fclose(f);
 }
@@ -75,8 +77,8 @@ int picapau_options_save(void)
     FILE *f = fopen(s_ini, "wb");
     if (!f) return 0;
     fprintf(f, "# Pica-Pau Recomp: opcoes de apresentacao (editaveis pelo configurador)\n"
-               "[presentation]\nhud = %s\nghosts = %d\n",
-            hud_name(picapau_video_hud()), picapau_video_ghosts());
+               "[presentation]\nhud = %s\nghosts = %d\nshadows = %d\n",
+            hud_name(picapau_video_hud()), picapau_video_ghosts(), picapau_video_shadows());
     return fclose(f) == 0;
 }
 
@@ -87,22 +89,23 @@ int picapau_options_save(void)
 #define PKG "picapau-presentation"
 
 static RecompLauncherCModProvider s_base, s_wrap;
-static int s_staged_hud = -1, s_staged_ghosts = -1;
+static int s_staged_hud = -1, s_staged_ghosts = -1, s_staged_shadows = -1;
 static char s_err[256];
 
 static int staged_hud(void) { return s_staged_hud >= 0 ? s_staged_hud : picapau_video_hud(); }
 static int staged_ghosts(void) { return s_staged_ghosts >= 0 ? s_staged_ghosts : picapau_video_ghosts(); }
+static int staged_shadows(void) { return s_staged_shadows >= 0 ? s_staged_shadows : picapau_video_shadows(); }
 
 static int base_count(void *ctx) { return s_base.feature_count ? s_base.feature_count(ctx) : 0; }
 static int own(const char *pkg) { return pkg && !strcmp(pkg, PKG); }
 
-static int w_count(void *ctx) { return base_count(ctx) + 2; }
+static int w_count(void *ctx) { return base_count(ctx) + 3; }
 
 static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
 {
     int n = base_count(ctx);
     if (i < n) return s_base.feature_get(ctx, i, out);
-    if (!out || i > n + 1) return 0;
+    if (!out || i > n + 2) return 0;
     memset(out, 0, sizeof *out);
     COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: widescreen");
     COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
@@ -115,6 +118,12 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
         out->option_count = 1;
         COPY(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "Area segura 16:9" :
              staged_hud() == PICAPAU_HUD_EDGES ? "Bordas da tela" : "Posicao original");
+    } else if (i == n + 2) {
+        COPY(out->id, "shadows"); COPY(out->name, "Sombras dos sprites");
+        COPY(out->description, "Sombra projetada dos personagens e objetos: 2 px para baixo e para a direita, "
+             "35% mais escura, sem desfoque. O HUD nao recebe sombra. So muda a imagem (widescreen).");
+        out->enabled = staged_shadows();
+        COPY(out->status, out->enabled ? "Ligadas" : "Desligadas");
     } else {
         COPY(out->id, "ghosts"); COPY(out->name, "Previa de objetos nas margens");
         COPY(out->description, "Mostra nas margens os inimigos e itens que o jogo ainda nao criou, "
@@ -160,6 +169,7 @@ static int w_enable(void *ctx, const char *pkg, const char *feat, int on)
         return 1;
     }
     if (feat && !strcmp(feat, "ghosts")) { s_staged_ghosts = on != 0; return 1; }
+    if (feat && !strcmp(feat, "shadows")) { s_staged_shadows = on != 0; return 1; }
     return 0;
 }
 
@@ -179,7 +189,8 @@ static int w_commit(void *ctx, const char *image)
     int ok = s_base.commit ? s_base.commit(ctx, image) : 1;
     if (s_staged_hud >= 0) picapau_video_set_hud(s_staged_hud);
     if (s_staged_ghosts >= 0) picapau_video_set_ghosts(s_staged_ghosts);
-    s_staged_hud = s_staged_ghosts = -1;
+    if (s_staged_shadows >= 0) picapau_video_set_shadows(s_staged_shadows);
+    s_staged_hud = s_staged_ghosts = s_staged_shadows = -1;
     if (!picapau_options_save()) { COPY(s_err, "Nao foi possivel salvar picapau.ini"); ok = 0; }
     return ok;
 }

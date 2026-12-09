@@ -23,6 +23,8 @@ static void frame_post(uint64_t frame_count)
                                      !strcmp(h, "safe") ? PICAPAU_HUD_SAFE : PICAPAU_HUD_EDGES);
         const char *g = getenv("PICAPAU_GHOSTS"); /* 0 = hide objects beyond the spawn window */
         if (g) picapau_video_set_ghosts(atoi(g) != 0);
+        const char *sh = getenv("PICAPAU_SHADOWS"); /* 1 = sprite drop shadows */
+        if (sh) picapau_video_set_shadows(atoi(sh) != 0);
     }
     if (every <= 0 || ++n % (unsigned)every) return;
     PicapauVideoStats s; picapau_video_stats(&s);
