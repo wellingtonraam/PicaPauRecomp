@@ -795,4 +795,18 @@ static void overlay(const GVDP *v, int line, uint32_t *out, int width)
     }
 }
 
-const GameVideo picapau_video = { configure, enabled, width_for, scanline, overlay };
+/* The remaster effects are presentation only, so they also apply in 4:3: the
+ * renderer owns rows whenever an effect is on, at the native 320 width when
+ * widescreen is off (enabled() stays 0, so the simulation width is untouched). */
+static int renderer_enabled(void)
+{
+    if (s_mode != MODE_OFF) return 1;
+    return s_shadows_on || s_scenery_on || s_sky_on || s_vivid_on || s_depth_on ||
+           s_light_on || s_particles_on || s_bloom_on || s_contact_on;
+}
+
+const GameVideo picapau_video = {
+    .configure = configure, .enabled = enabled, .width = width_for,
+    .scanline = scanline, .overlay_scanline = overlay,
+    .renderer_enabled = renderer_enabled,
+};
