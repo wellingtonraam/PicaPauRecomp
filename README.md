@@ -2,8 +2,6 @@
 
 **English** · [Português](README.pt-BR.md)
 
-<img src="docs/screenshots/cover.png" width="220" align="right" alt="Cover">
-
 This is a native Windows version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*. It was made by static recompilation: the cartridge's 68000 code is translated to C and compiled for the PC. It runs at a steady 60 fps, in a window of any size or full screen. Widescreen and a set of optional "remaster" visuals are included.
 
 **You need your own copy of the original cartridge (ROM).** The game is not included here and never will be.
