@@ -1,0 +1,21 @@
+[game]
+output_prefix = "picapau"
+jump_table_autodiscovery = true
+discovery_files = ["picapau_c_prologues.discovery.toml"]
+
+[ram_layout]
+game_mode      = 0xFF0000
+vint_runcount  = 0x000000
+vint_routine   = 0x000000
+plc_pending    = 0x000000
+initial_ssp    = 0x00FFF8A0
+vbla_stack     = 0x00FFF8A0
+intr_stack     = 0x00FFF8A0
+player_object  = 0x000000
+level_modes    = []
+
+[functions]
+extra = [0x00020A, 0x00032A, 0x00032E, 0x000352, 0x0003AE,
+         0x000876, 0x000BC2, 0x001B70, 0x0023AA]
+late_extra = [0x000346, 0x00034C, 0x00F3B6, 0x00F3EC, 0x00F3FE, 0x00F40A,
+              0x00F4A4, 0x00F4C2, 0x00F512]
