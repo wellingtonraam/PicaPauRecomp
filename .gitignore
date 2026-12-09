@@ -1,4 +1,50 @@
+# Build output
 /build*/
+/dist/
+/out/
+
+# The original game is never part of this repository or its releases.
+# Keep your ROM in rom/ (ignored) or anywhere outside the repository.
 /rom/
 *.bin
+*.gen
+*.smd
+*.sms
+*.zip
+*.7z
+
+# Code generated from the ROM (only ever produced on the player's machine)
 /generated/
+/generation-stage/
+picapau_part[0-9][0-9].c
+picapau_dispatch.c
+picapau_decls.h
+picapau_layout.c
+picapau_cycles.c
+picapau_code.txt
+
+# Runtime files written next to a game exe
+settings.ini
+picapau.ini
+rom-*.cfg
+build.stamp
+*.srm
+*.state
+savestate*.bin
+*.log
+*.wav
+*.replay
+dispatch_misses.toml
+
+# Local working folders
+/_backup*/
+/recompdata/
+
+# Editors / OS
+.vs/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store

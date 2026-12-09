@@ -1,0 +1,36 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Férias Frustradas do Pica-Pau Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Férias Frustradas do Pica-Pau (Mega Drive, Brazil) cartridge dump",
+      "help": "Your own unmodified 1 MB dump of the Brazilian cartridge (GM T-274016-00). It is checked, then the game is built from it on this computer.",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["md", "bin", "gen"] }],
+      "dumps": [{ "name": "Férias Frustradas do Pica-Pau (Brazil)", "size": 1048576, "crc32": "7b2e416d" }]
+    }
+  ],
+  "prepare": {
+    "program": ["PicaPauRecomp.exe"],
+    "args": ["--prepare", "--game={input:game}", "--data", "{data}"],
+    "label": "Building the game from your cartridge",
+    "done": ["{data}/game/PicaPauRecomp.exe", "{data}/game/build.stamp"]
+  },
+  "start": {
+    "program": ["PicaPauRecomp.exe"],
+    "args": ["--data", "{data}"]
+  },
+  "folders": {
+    "game": [{ "path": "{data}/game" }]
+  },
+  "saves": [
+    "{data}/game/settings.ini",
+    "{data}/game/picapau.ini",
+    "{data}/game/*.srm"
+  ],
+  "exit_codes": {
+    "0": "ok"
+  }
+}

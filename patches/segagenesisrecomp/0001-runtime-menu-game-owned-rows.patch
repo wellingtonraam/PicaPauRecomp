@@ -1,0 +1,108 @@
+Runtime menu: optional game-owned rows (GameSpec.menu_items).
+Applied to segagenesisrecomp 48acf69 by tools/dist/apply_patches.py.
+
+diff --git a/runner/game_spec.h b/runner/game_spec.h
+index 3172d52..15b0cee 100644
+--- a/runner/game_spec.h
++++ b/runner/game_spec.h
+@@ -45,6 +45,20 @@ typedef struct {
+     uint32_t crc32;
+ } GameRomAlias;
+ 
++/* One in-game menu row owned by the game (see GameSpec.menu_items).
++ * type 0 = on/off, 1 = choice among choices[0..choice_count). */
++typedef struct GameMenuItem {
++    const char *key;          /* unique, e.g. "game.sky" */
++    const char *section;      /* menu section, e.g. "Mods" */
++    const char *label;
++    const char *description;
++    int type;
++    const char *const *choices;
++    int choice_count;
++    int (*get)(void);
++    void (*set)(int value);
++} GameMenuItem;
++
+ typedef struct GameSpec {
+     const GameVideo *video;          /* NULL = native VDP presentation only */
+     /* Custom-video mode for a fresh install (no saved [mods.widescreen]
+@@ -317,6 +331,13 @@ typedef struct GameSpec {
+     /* Optional scene-specific override of state_boundary_at_frame_end.
+      * Appended so existing positional source initializers retain their fields. */
+     int (*state_boundary_needs_frame_end)(void);
++    /* Optional game-owned rows for the in-game (runtime) menu, shown after
++     * the runner's own Mods rows. Presentation settings only: get/set run on
++     * the UI thread and must not touch guest state. menu_save persists them
++     * when the menu saves settings. Appended for initializer stability. */
++    const struct GameMenuItem *menu_items;
++    int menu_item_count;
++    void (*menu_save)(void);
+ } GameSpec;
+ 
+ #define GAME_RESUME_PC_UNSUPPORTED UINT32_MAX
+diff --git a/runner/main.c b/runner/main.c
+index ee49223..59a5c81 100644
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -380,8 +380,16 @@ static const RecompRuntimeUiItem s_quickstate_items[]={
+     {"states.save","Save states","Save state","Capture the next completed gameplay tick in this slot (overwrites its previous quickstate).",RECOMP_RUNTIME_UI_ACTION},
+     {"states.load","Save states","Load state","Restore this build's quickstate. Character/mod/video setup must match. Unsaved gameplay is replaced.",RECOMP_RUNTIME_UI_ACTION}
+ };
++static const GameMenuItem *game_menu_item(const char *key) {
++    for (int n = 0; key && n < g_game_spec.menu_item_count; ++n)
++        if (g_game_spec.menu_items[n].key && !strcmp(g_game_spec.menu_items[n].key, key))
++            return &g_game_spec.menu_items[n];
++    return NULL;
++}
+ static int runtime_ui_get(void *p, const RecompRuntimeUiItem *i, int *out) {
+     RuntimeUiContext *c = (RuntimeUiContext *)p;
++    const GameMenuItem *gm = game_menu_item(i->key);
++    if (gm) { *out = gm->get ? gm->get() : 0; return 1; }
+     if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_FULLSCREEN)) *out = g_app_config.fullscreen;
+     else if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_WINDOW_SCALE)) *out = g_app_config.window_scale;
+     else if (!strcmp(i->key, RECOMP_RUNTIME_UI_KEY_VIEW_MODE)) *out = c->view_mode;
+@@ -399,6 +407,12 @@ static int runtime_ui_get(void *p, const RecompRuntimeUiItem *i, int *out) {
+ }
+ static int runtime_ui_set(void *p, const RecompRuntimeUiItem *i, int v) {
+     RuntimeUiContext *c = (RuntimeUiContext *)p;
++    const GameMenuItem *gm = game_menu_item(i->key);
++    if (gm) {
++        int max = gm->type == 1 ? gm->choice_count - 1 : 1;
++        if (v < 0 || v > max || !gm->set) return 0;
++        gm->set(v); return 1;
++    }
+     if(!strcmp(i->key,"video.internal_resolution")) {
+         if(v<0||v>6)return 0;
+         g_app_config.internal_scale=s_hd_scales[v];return 1;
+@@ -448,6 +462,7 @@ static int runtime_ui_set(void *p, const RecompRuntimeUiItem *i, int v) {
+ }
+ static void runtime_ui_save(void *p) {
+     (void)p;
++    if (g_game_spec.menu_save) g_game_spec.menu_save();
+     if(!app_config_save(exe_relative("settings.ini")))
+         fprintf(stderr,"[NOTE] Could not save runtime settings.ini\n");
+ }
+@@ -3466,12 +3481,22 @@ int main(int argc, char *argv[])
+             cfg.features &= ~RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE;
+         }
+         {
+-            static RecompRuntimeUiItem items[8]; unsigned count=0;
++            static RecompRuntimeUiItem items[8+32]; unsigned count=0;
+             if (game_video_has_viewport(g_game_spec.video)) {
+                 memcpy(items,s_video_mod_items,sizeof s_video_mod_items); count=2;
+             }
+             if(g_game_spec.video && g_game_spec.video->interpolate)
+                 items[count++]=s_presentation_item;
++            for (int n = 0; n < g_game_spec.menu_item_count && n < 32; ++n) {
++                const GameMenuItem *gm = &g_game_spec.menu_items[n];
++                RecompRuntimeUiItem it = {0};
++                it.key = gm->key; it.section = gm->section ? gm->section : "Mods";
++                it.label = gm->label; it.description = gm->description;
++                it.type = gm->type == 1 ? RECOMP_RUNTIME_UI_CHOICE : RECOMP_RUNTIME_UI_BOOL;
++                it.minimum = 0; it.maximum = gm->type == 1 ? gm->choice_count - 1 : 1; it.step = 1;
++                if (gm->type == 1) { it.choices = gm->choices; it.choice_count = (size_t)gm->choice_count; }
++                items[count++] = it;
++            }
+             items[count++]=s_audio_filter_item;
+             memcpy(items+count,s_hd_items,sizeof s_hd_items);++count;
+             if (!g_game_spec.state_unavailable_reason || !g_game_spec.state_unavailable_reason()) {

@@ -1,0 +1,104 @@
+# Builds the Windows release without the ROM.
+#
+# The engine and the launcher are compiled from source here; the game code is
+# NOT: players generate and compile it from their own ROM on first run (see
+# tools/dist/). The packager refuses to ship a ROM, a ROM-sized file, a
+# cartridge image or generated code.
+#
+# - Every push / pull request: build and package, keep the zip as a workflow
+#   artifact (for testing).
+# - A tag v<version> (matching title.json): also create a DRAFT GitHub release
+#   with the zip, the toolchain sources and SHA256SUMS. A maintainer reviews
+#   the draft and publishes it by hand.
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Keep line endings as committed (patches apply byte for byte)
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-python
+            mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-zlib
+
+      - name: Apply engine patches
+        run: python tools/dist/apply_patches.py
+
+      - name: Check the tag matches title.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          want="v$(python -c 'import json;print(json.load(open("title.json"))["version"])')"
+          test "$want" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != title.json $want"; exit 1; }
+
+      - name: Make sure no ROM is present
+        run: |
+          if [ -d rom ] && [ -n "$(ls -A rom)" ]; then echo "rom/ must be empty in CI"; exit 1; fi
+
+      - name: Build the ROM-free kit
+        run: python tools/dist/build_kit.py --build-dir build/kit --out dist/kit --mingw "$(cygpath -m /mingw64)"
+
+      - name: Package
+        run: |
+          extra=""
+          case "${GITHUB_REF}" in refs/tags/v*) extra="--gpl-sources";; esac
+          python tools/dist/package.py --kit dist/kit --out dist $extra
+
+      - name: Smoke test (launcher starts, refuses a wrong ROM)
+        run: |
+          cd dist/PicaPauRecomp-v*-windows-x64
+          head -c 1048576 /dev/zero > ../not-a-rom.md
+          set +e
+          ./PicaPauRecomp.exe --prepare --game=../not-a-rom.md --data ../smoke > ../smoke.txt
+          rc=$?
+          set -e
+          cat ../smoke.txt
+          test $rc -eq 2 && grep -q '^wrong-input game' ../smoke.txt
+          rm -f ../not-a-rom.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PicaPauRecomp-windows-x64
+          path: |
+            dist/PicaPauRecomp-v*-windows-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/PicaPauRecomp-v*-windows-x64.zip
+            dist/PicaPauRecomp-v*-toolchain-sources.zip
+            dist/SHA256SUMS.txt

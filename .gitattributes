@@ -1,0 +1,4 @@
+# Patches must keep their exact bytes for git apply.
+*.patch -text
+*.png binary
+*.ico binary
