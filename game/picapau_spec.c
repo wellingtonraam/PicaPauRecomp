@@ -4,6 +4,7 @@
 #include "genesis_runtime.h"
 #include "picapau_video.h"
 #include "picapau_options.h"
+#include "picapau_gameplay.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,6 +44,14 @@ static void frame_post(uint64_t frame_count)
         if (sc) picapau_video_set_scenery_shadows(atoi(sc) != 0);
         const char *fp = getenv("PICAPAU_FPS");       /* 1 = FPS counter */
         if (fp) picapau_video_set_fps(atoi(fp) != 0);
+        const char *rc = getenv("PICAPAU_REACH");     /* 0..1 = attack reach */
+        if (rc) picapau_gameplay_set_reach(atoi(rc));
+        const char *jm = getenv("PICAPAU_JUMP");      /* 0..1 = jump feel */
+        if (jm) picapau_gameplay_set_jump(atoi(jm));
+        const char *ap = getenv("PICAPAU_AUTOPECK");  /* 0/1 = hold to attack */
+        if (ap) picapau_gameplay_set_autopeck(atoi(ap));
+        const char *jp = getenv("PICAPAU_JUMPPRESS"); /* 0/1 = jump on press */
+        if (jp) picapau_gameplay_set_jumppress(atoi(jp));
     }
     if (every <= 0 || ++n % (unsigned)every) return;
     PicapauVideoStats s; picapau_video_stats(&s);
@@ -68,7 +77,10 @@ const GameSpec g_game_spec = {
     .call_vblank = title_vblank,
     .call_hblank = title_hblank,
     .on_frame_post = frame_post,
+    .instruction_hook = picapau_gameplay_hook,
+    .netplay_config_image = picapau_gameplay_netplay_image,
+    .netplay_config_adopt = picapau_gameplay_netplay_adopt,
     .menu_items = picapau_menu_items,
-    .menu_item_count = 12,
+    .menu_item_count = 16,
     .menu_save = picapau_options_menu_save,
 };

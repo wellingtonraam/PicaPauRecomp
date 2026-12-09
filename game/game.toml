@@ -19,3 +19,27 @@ extra = [0x00020A, 0x00032A, 0x00032E, 0x000352, 0x0003AE,
          0x000876, 0x000BC2, 0x001B70, 0x0023AA]
 late_extra = [0x000346, 0x00034C, 0x00F3B6, 0x00F3EC, 0x00F3FE, 0x00F40A,
               0x00F4A4, 0x00F4C2, 0x00F512]
+
+# Gameplay option "Attack reach" (game/picapau_gameplay.c): the peck
+# object's collision box is final here; the hook may widen it.
+[[widescreen_site]]
+addr = 0x00653E
+kind = "game_hook"
+
+# Gameplay option "Jump feel" (game/picapau_gameplay.c): after Pica-Pau's
+# gravity step ($00423E), and where his vertical step is final ($004274).
+[[widescreen_site]]
+addr = 0x004242
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x004274
+kind = "game_hook"
+
+# Gameplay options "Hold to attack" and "Jump on press": start and only
+# exit of Pica-Pau's input decision ($005720).
+[[widescreen_site]]
+addr = 0x00572C
+kind = "game_hook"
+[[widescreen_site]]
+addr = 0x005A40
+kind = "game_hook"
