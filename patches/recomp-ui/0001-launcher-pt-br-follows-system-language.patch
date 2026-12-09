@@ -1,0 +1,271 @@
+Launcher: Brazilian Portuguese strings; the UI language follows the system
+(RECOMP_UI_LANGUAGE empty or "auto"), English otherwise.
+Applied to recomp-ui ff93c64 by tools/dist/apply_patches.py.
+
+diff --git a/src/common/launcher_i18n.cpp b/src/common/launcher_i18n.cpp
+index 2ce8154..8bdf480 100644
+--- a/src/common/launcher_i18n.cpp
++++ b/src/common/launcher_i18n.cpp
+@@ -1,9 +1,13 @@
+ #include "launcher_i18n.h"
+ 
++#include <cstdlib>
+ #include <cstring>
++#ifdef _WIN32
++#include <windows.h>
++#endif
+ 
+ #ifndef RECOMP_UI_LANGUAGE
+-#define RECOMP_UI_LANGUAGE "en"
++#define RECOMP_UI_LANGUAGE ""   /* empty = follow the system language */
+ #endif
+ 
+ struct LauncherI18nEntry {
+@@ -214,6 +218,208 @@ static const LauncherI18nEntry kItalian[] = {
+     {"No patch selected", "Nessuna patch selezionata"},
+ };
+ 
++static const LauncherI18nEntry kPortuguese[] = {
++    {"Settings", "Configurações"},
++    {"Mods", "Mods"},
++    {"Assist Tools", "Ferramentas"},
++    {"Credits", "Créditos"},
++    {"< Back", "< Voltar"},
++    {"Set player name", "Definir nome do jogador"},
++    {"Install", "Instalar"},
++    {"Install Mod Package", "Instalar pacote de mod"},
++    {"Package installed. Changes apply when you press PLAY.",
++     "Pacote instalado. As mudanças valem quando você apertar JOGAR."},
++    {"Disable all", "Desativar tudo"},
++    {"Disable every installed mod feature", "Desativa todas as funções de mod instaladas"},
++    {"Search features, groups, packages...", "Buscar funções, grupos, pacotes..."},
++    {"General", "Geral"},
++    {"No matching features.", "Nenhuma função encontrada."},
++    {"No mod features installed.", "Nenhuma função de mod instalada."},
++    {"Disable", "Desativar"},
++    {"Enable", "Ativar"},
++    {"From", "De"},
++    {"Source: ", "Origem: "},
++    {"Project page", "Página do projeto"},
++    {"3D camera controls", "Controles da câmera 3D"},
++    {"This mod adds live camera input. Review the current right-stick and keyboard bindings before playing.",
++     "Este mod adiciona controle de câmera em tempo real. Confira os comandos do analógico direito e do teclado antes de jogar."},
++    {"Enable this feature to expose its camera bindings on the Controller page.",
++     "Ative esta função para mostrar os comandos da câmera na página Controle."},
++    {"Review Camera Bindings", "Conferir comandos da câmera"},
++    {"Files", "Arquivos"},
++    {"(optional)", "(opcional)"},
++    {"Not selected", "Não selecionado"},
++    {"Change folder", "Trocar pasta"},
++    {"Change file", "Trocar arquivo"},
++    {"Select folder", "Selecionar pasta"},
++    {"Select file", "Selecionar arquivo"},
++    {"Configuration", "Configuração"},
++    {"Install or select a feature to configure it.",
++     "Instale ou selecione uma função para configurá-la."},
++    {"Skip launcher on boot", "Pular o launcher ao iniciar"},
++    {"Record replay", "Gravar replay"},
++    {"Record this session's inputs to a replay file.",
++     "Grava os comandos desta sessão num arquivo de replay."},
++    {"Restore Defaults", "Restaurar padrões"},
++    {"Host Lobby", "Criar sala"},
++    {"Network Settings", "Configurações de rede"},
++    {"Refresh", "Atualizar"},
++    {"Join Direct", "Conexão direta"},
++    {"Automatch", "Partida rápida"},
++    {"Queued", "Na fila"},
++    {"Actions##np_footer", "Ações##np_footer"},
++    {"Browse For", "Procurar"},
++    {"Browse", "Procurar"},
++    {"New", "Nova"},
++    {"Configure", "Configurar"},
++    {"Enabled", "Ativado"},
++    {"connected", "conectado"},
++    {"not assigned", "não atribuído"},
++    {"PLAY", "JOGAR"},
++    {"Disc", "Disco"},
++    {"ROM", "ROM"},
++    {"Memory Card", "Memory card"},
++    {"Serial", "Serial"},
++    {"Region", "Região"},
++    {"ISO header", "Cabeçalho ISO"},
++    {"File", "Arquivo"},
++    {"Tracks", "Faixas"},
++    {"OK", "OK"},
++    {"Mismatch", "Não confere"},
++    {"Disc Selection", "Seleção de disco"},
++    {"No disc selected", "Nenhum disco selecionado"},
++    {"Disc verified", "Disco verificado"},
++    {"Disc verified (warnings)", "Disco verificado (avisos)"},
++    {"Disc verification failed", "Falha na verificação do disco"},
++    {"Disc not recognized", "Disco não reconhecido"},
++    {"Copy details", "Copiar detalhes"},
++    {"Copy this file's checksums and the required ROM", "Copia os checksums deste arquivo e a ROM exigida"},
++    {"Skip (Play Unpatched)", "Pular (jogar sem patch)"},
++    {"Patch ROM", "Aplicar patch na ROM"},
++    {"Insert...", "Inserir..."},
++    {"Browse save...", "Procurar save..."},
++    {"None", "Nenhum"},
++    {"Keyboard + Mouse", "Teclado + mouse"},
++    {"Keyboard", "Teclado"},
++    {"Controller", "Controle"},
++    {"(disconnected)", "(desconectado)"},
++    {"(no gamepad connected)", "(nenhum controle conectado)"},
++    {"PLAYER", "JOGADOR"},
++    {"Player", "Jogador"},
++    {"Card", "Cartão"},
++    {"Type", "Tipo"},
++    {"Input", "Entrada"},
++    {"NETPLAY", "NETPLAY"},
++    {"CONTROLLER", "CONTROLE"},
++    {"CONTROLLER - PLAYER", "CONTROLE - JOGADOR"},
++    {"Input source", "Fonte de entrada"},
++    {"Rename Gamepad", "Renomear controle"},
++    {"Delete Gamepad", "Excluir controle"},
++    {"Display name for this gamepad:", "Nome exibido para este controle:"},
++    {"Cancel", "Cancelar"},
++    {"Deadzone", "Zona morta"},
++    {"DISPLAY", "VÍDEO"},
++    {"AUDIO", "ÁUDIO"},
++    {"HOTKEYS", "ATALHOS"},
++    {"SYSTEM", "SISTEMA"},
++    {"INPUT", "ENTRADA"},
++    {"ONLINE", "ONLINE"},
++    {"CREDITS", "CRÉDITOS"},
++    {"ASSIST TOOLS / CHEATS", "FERRAMENTAS / TRAPAÇAS"},
++    {"MOUSE", "MOUSE"},
++    {"SAVES", "SAVES"},
++    {"LOCALIZATION", "IDIOMA"},
++    {"SOLAR SENSOR", "SENSOR SOLAR"},
++    {"ROM PATCH", "PATCH DA ROM"},
++    {"Window scale", "Escala da janela"},
++    {"Window size", "Tamanho da janela"},
++    {"Window scale applies to windowed mode only.", "A escala da janela só vale no modo janela."},
++    {"Fullscreen", "Tela cheia"},
++    {"Screen layout", "Layout da tela"},
++    {"Integer scaling", "Escala inteira"},
++    {"Scaling filter", "Filtro de escala"},
++    {"Linear filtering", "Filtro linear"},
++    {"Texture filtering", "Filtro de texturas"},
++    {"Affine background smoothing", "Suavização de fundos afins"},
++    {"Shader", "Shader"},
++    {"Custom", "Personalizado"},
++    {"Folder", "Pasta"},
++    {"Renderer", "Renderizador"},
++    {"Supersampling", "Supersampling"},
++    {"Internal resolution", "Resolução interna"},
++    {"Native", "Nativa"},
++    {"Match display", "Igual à tela"},
++    {"Antialiasing", "Antialiasing"},
++    {"FMV filtering", "Filtro de FMV"},
++    {"Nearest", "Vizinho mais próximo"},
++    {"Bilinear", "Bilinear"},
++    {"Sharp", "Nítido"},
++    {"Bicubic", "Bicúbico"},
++    {"Perspective textures", "Texturas em perspectiva"},
++    {"Screen model", "Modelo de tela"},
++    {"Frame interpolation", "Interpolação de quadros"},
++    {"Presentation target", "Alvo de apresentação"},
++    {"VSync", "VSync"},
++    {"Skip FMVs", "Pular FMVs"},
++    {"Rewind", "Voltar no tempo"},
++    {"Rewind buffer", "Memória do voltar no tempo"},
++    {"Rewind interval", "Intervalo do voltar no tempo"},
++    {"HD texture pack", "Pacote de texturas HD"},
++    {"HD textures", "Texturas HD"},
++    {"Sample rate", "Taxa de amostragem"},
++    {"Volume", "Volume"},
++    {"Output device", "Dispositivo de saída"},
++    {"Language", "Idioma"},
++    {"(system default)", "(padrão do sistema)"},
++    {"High-quality SPU", "SPU de alta qualidade"},
++    {"Enable MSU-1 music", "Ativar música MSU-1"},
++    {"BIOS", "BIOS"},
++    {"Retail GBA BIOS required", "Exige a BIOS original do GBA"},
++    {"Use OpenBIOS", "Usar OpenBIOS"},
++    {"Clear", "Limpar"},
++    {"Edit", "Editar"},
++    {"Edit##cc", "Editar##cc"},
++    {"Save", "Salvar"},
++    {"Save##cc", "Salvar##cc"},
++    {"Browse...", "Procurar..."},
++    {"Cancel##cc", "Cancelar##cc"},
++    {"Optimize FMV Playback", "Otimizar reprodução de FMV"},
++    {"Features", "Funções"},
++    {"Installed packages", "Pacotes instalados"},
++    {"Player name", "Nome do jogador"},
++    {"console default", "padrão do console"},
++    {"Off", "Desligado"},
++    {"On", "Ligado"},
++    {"Borderless", "Sem bordas"},
++    {"Exclusive", "Exclusiva"},
++    {"Default", "Padrão"},
++    {"Adaptive", "Adaptativo"},
++    {"Display refresh", "Taxa da tela"},
++    {"Software", "Software"},
++    {"OpenGL", "OpenGL"},
++    {"Reset", "Reiniciar"},
++    {"Pause", "Pausar"},
++    {"Pause (dimmed)", "Pausar (escurecido)"},
++    {"Fast-forward", "Acelerar"},
++    {"Window bigger", "Janela maior"},
++    {"Window smaller", "Janela menor"},
++    {"Volume up", "Aumentar volume"},
++    {"Volume down", "Diminuir volume"},
++    {"FPS readout", "Mostrar FPS"},
++    {"Toggle renderer", "Alternar renderizador"},
++    {"Save states menu", "Menu de save states"},
++    {"Open launcher", "Abrir launcher"},
++    {"RESUME", "CONTINUAR"},
++    {"Launching...", "Iniciando..."},
++    {"QUIT GAME", "SAIR DO JOGO"},
++    {"(unbound)", "(sem tecla)"},
++    {"[ press... ]", "[ aperte... ]"},
++    {"Enable Assist Tools / Cheats", "Ativar ferramentas / trapaças"},
++    {"FAST-FORWARD SPEED", "VELOCIDADE DE ACELERAÇÃO"},
++    {"Enable ROM patch", "Ativar patch da ROM"},
++    {"No patch selected", "Nenhum patch selecionado"},
++};
++
+ static const char* lookup(const LauncherI18nEntry* entries, int count,
+                           const char* english) {
+     if (!english) return "";
+@@ -224,8 +430,26 @@ static const char* lookup(const LauncherI18nEntry* entries, int count,
+     return english;
+ }
+ 
++/* RECOMP_UI_LANGUAGE "" (the default) or "auto" follows the system:
++ * Brazilian Portuguese when the display language is Portuguese, else
++ * English. The RECOMP_UI_LANGUAGE environment variable overrides both. */
+ const char* launcher_i18n_language(void) {
+-    return RECOMP_UI_LANGUAGE;
++    static const char* cached = nullptr;
++    if (cached) return cached;
++    const char* env = std::getenv("RECOMP_UI_LANGUAGE");
++    const char* build = RECOMP_UI_LANGUAGE;
++    if (env && env[0]) cached = env;
++    else if (build[0] && std::strcmp(build, "auto") != 0) cached = build;
++    else {
++        cached = "en";
++#ifdef _WIN32
++        if ((GetUserDefaultUILanguage() & 0x3FF) == LANG_PORTUGUESE) cached = "pt-BR";
++#else
++        const char* lang = std::getenv("LANG");
++        if (lang && lang[0] == 'p' && lang[1] == 't') cached = "pt-BR";
++#endif
++    }
++    return cached;
+ }
+ 
+ const char* launcher_i18n_text(const char* english) {
+@@ -240,5 +464,10 @@ const char* launcher_i18n_text(const char* english) {
+         return lookup(kItalian, (int)(sizeof(kItalian) / sizeof(kItalian[0])),
+                       english);
+     }
++    if (std::strncmp(language, "pt", 2) == 0) {
++        return lookup(kPortuguese,
++                      (int)(sizeof(kPortuguese) / sizeof(kPortuguese[0])),
++                      english);
++    }
+     return english ? english : "";
+ }

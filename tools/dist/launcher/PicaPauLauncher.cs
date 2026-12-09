@@ -31,9 +31,16 @@ using System.Windows.Forms;
 
 static class L
 {
-    // The installer is English-only (the game is released worldwide); the
-    // Portuguese strings are kept for a possible language option later.
-    public static bool Pt = false;
+    // Brazilian Portuguese when Windows' display language is Portuguese,
+    // English otherwise (the game, its launcher and its menus follow the same
+    // rule). PICAPAU_LANG=en|pt overrides it.
+    public static bool Pt = Detect();
+    static bool Detect()
+    {
+        string e = Environment.GetEnvironmentVariable("PICAPAU_LANG");
+        if (!string.IsNullOrEmpty(e)) return e.StartsWith("p", StringComparison.OrdinalIgnoreCase);
+        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt";
+    }
     public static string T(string en, string pt) { return Pt ? pt : en; }
 }
 

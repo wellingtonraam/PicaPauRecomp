@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português**
 
-Esta é uma versão nativa para Windows do jogo brasileiro de Mega Drive *Férias Frustradas do Pica-Pau*. Ela foi feita por recompilação estática: o código 68000 do cartucho é traduzido para C e compilado para o PC. Roda a 60 fps constantes, em janela de qualquer tamanho ou em tela cheia. Inclui widescreen e um conjunto opcional de visuais "remaster".
+Esta é uma versão nativa para Windows do jogo brasileiro de Mega Drive *Férias Frustradas do Pica-Pau*. Ela foi feita por recompilação estática: o código 68000 do cartucho é traduzido para C e compilado para o PC. Roda a 60 fps constantes, em janela de qualquer tamanho ou em tela cheia. Inclui widescreen, um conjunto opcional de visuais "remaster" e melhorias opcionais de jogabilidade.
 
 **Você precisa da sua própria cópia do cartucho original (ROM).** O jogo não está incluído aqui e nunca estará.
 
@@ -63,7 +63,7 @@ As escolhas ficam salvas em `picapau.ini`. As imagens acima usam o conjunto reco
 
 ### Widescreen
 
-A imagem do Mega Drive tem 320 pixels de largura (4:3). Com o widescreen ligado, o jogo desenha a fase mais para a esquerda e para a direita, até 16:9, e você vê mais da fase em volta do Pica-Pau. Ele é ligado no lançador em **Mods → Widescreen**. As outras opções do remaster dependem dele.
+A imagem do Mega Drive tem 320 pixels de largura (4:3). Com o widescreen ligado, o jogo desenha a fase mais para a esquerda e para a direita, até 16:9, e você vê mais da fase em volta do Pica-Pau. Ele é ligado no lançador em **Mods → Widescreen**. As outras opções do remaster funcionam com ou sem ele, também no 4:3 original.
 
 ### Prévia de objetos nas margens
 
@@ -136,15 +136,44 @@ Mostra a taxa de quadros real (média de meio segundo) no canto superior direito
 
 ![Contador de FPS](docs/screenshots/remaster-fps.png)
 
-### Menu no jogo e lançador
+## Melhorias de jogabilidade
+
+As reclamações mais comuns sobre o jogo, corrigidas como opções. Diferente do remaster, elas mudam o jeito de jogar, então todas vêm **desligadas** e o jogo original fica a um clique de distância. Para ligar:
+- no lançador (**Mods → Pica-Pau: jogabilidade**) antes de jogar
+- ou durante o jogo: aperte **Esc** e abra **Pica-Pau: jogabilidade**
+
+### Alcance de ataque maior
+
+No original, a bicada só acerta um ponto de 5×5 pixels na ponta do bico, enquanto os inimigos ocupam o sprite inteiro, então é preciso praticamente entrar no inimigo para acertá-lo. Com esta opção a bicada acerta uma área de 15×15 pixels no bico. Só a bicada cresce: a área em que o Pica-Pau é atingido e a dos inimigos continuam iguais.
+
+### Pulo moderno
+
+O pulo com corrida original joga o Pica-Pau para a frente com mais do que o dobro da velocidade de andar e depois vai freando no ar, como um estilingue, e o direcional quase não faz diferença depois que ele sai do chão. O pulo moderno funciona como no Super Mario World:
+- no ar ele anda enquanto você segura uma direção, para quando você solta e vira quando você inverte
+- soltar o botão de pulo cedo dá um pulo mais baixo; segurar dá o pulo completo
+- o arco tem uma pausa menor no alto e uma queda mais firme
+
+O pulo completo mantém a altura e a distância originais, então todos os buracos e plataformas das fases continuam alcançáveis como foram projetados.
+
+### Segurar para atacar
+
+Segurando o botão de ataque, o Pica-Pau bica sem parar, uma bicada atrás da outra. No original ele fica parado cerca de um terço de segundo entre uma bicada e outra.
+
+### Pular só ao apertar
+
+No original, segurar o botão de pulo faz o Pica-Pau pular de novo toda vez que pousa. Com esta opção, um novo pulo precisa de um novo aperto: solte o botão e aperte de novo.
+
+## Menu no jogo e lançador
 
 - Aperte **Esc** a qualquer momento para abrir o menu, com estas seções:
   - Display, Graphics, Audio e System
   - Controls (remapeamento de teclado e controle)
   - Save states
   - Pica-Pau: remaster
+  - Pica-Pau: jogabilidade
 - As mudanças valem na hora.
 - O lançador que abre antes do jogo tem as mesmas opções, além de tamanho da janela, tela cheia, escala inteira ou suave, e o Widescreen.
+- O lançador, os menus e os textos das opções ficam em português quando o Windows está em português, e em inglês nos outros idiomas.
 
 ![Menu no jogo](docs/screenshots/ingame-menu.png)
 

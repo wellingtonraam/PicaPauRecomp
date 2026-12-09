@@ -2,7 +2,7 @@
 
 **English** · [Português](README.pt-BR.md)
 
-This is a native Windows version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*. It was made by static recompilation: the cartridge's 68000 code is translated to C and compiled for the PC. It runs at a steady 60 fps, in a window of any size or full screen. Widescreen and a set of optional "remaster" visuals are included.
+This is a native Windows version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*. It was made by static recompilation: the cartridge's 68000 code is translated to C and compiled for the PC. It runs at a steady 60 fps, in a window of any size or full screen. Widescreen, a set of optional "remaster" visuals and optional gameplay improvements are included.
 
 **You need your own copy of the original cartridge (ROM).** The game is not included here and never will be.
 
@@ -63,7 +63,7 @@ Your choices are saved in `picapau.ini`. The screenshots above use the recommend
 
 ### Widescreen
 
-The Mega Drive picture is 320 pixels wide (4:3). With widescreen on, the game draws the stage further to the left and right, up to 16:9, so you see more of the level around Pica-Pau. Turn it on in the launcher under **Mods → Widescreen**. The other remaster options need it.
+The Mega Drive picture is 320 pixels wide (4:3). With widescreen on, the game draws the stage further to the left and right, up to 16:9, so you see more of the level around Pica-Pau. Turn it on in the launcher under **Mods → Widescreen**. The other remaster options work with or without it, also in the original 4:3.
 
 ### Object preview in the margins
 
@@ -136,15 +136,44 @@ Shows the real frame rate (averaged over half a second) in the top-right corner,
 
 ![FPS counter](docs/screenshots/remaster-fps.png)
 
-### In-game menu and launcher
+## Gameplay improvements
+
+The game's most common complaints, fixed as options. Unlike the remaster, these change how the game plays, so they are all **off by default** and the original game is one click away. Turn them on:
+- in the launcher (**Mods → Pica-Pau: gameplay**) before playing
+- or during the game: press **Esc** and open **Pica-Pau: gameplay**
+
+### Larger attack reach
+
+In the original, the peck only hits in a 5×5 pixel spot at the tip of the beak, while enemies are their whole sprite, so you have to walk into an enemy to hit it. With this option the peck hits a 15×15 pixel area at the beak. Only the peck grows: the area where Pica-Pau gets hurt and the enemies' areas stay the same.
+
+### Modern jump
+
+The original running jump throws Pica-Pau forward at more than twice his walking speed and then slows him down in the air, like a slingshot, and the pad barely matters once he leaves the ground. The modern jump works like Super Mario World:
+- in the air he moves while you hold a direction, stops when you let go and turns around when you reverse
+- releasing the jump button early gives a lower jump; holding it gives the full jump
+- the arc has a shorter pause at the top and a firmer fall
+
+A full jump keeps the original height and the original distance, so every gap and platform in the levels is still reachable as designed.
+
+### Hold to attack
+
+Holding the attack button keeps Pica-Pau pecking, one peck right after the other. The original stops for about a third of a second between pecks.
+
+### Jump on press
+
+In the original, holding the jump button makes Pica-Pau jump again every time he lands. With this option a new jump needs a new press: release the button and press it again.
+
+## In-game menu and launcher
 
 - Press **Esc** at any time to open the menu, with these sections:
   - Display, Graphics, Audio and System
   - Controls (keyboard and controller remapping)
   - Save states
   - Pica-Pau: remaster
+  - Pica-Pau: gameplay
 - Changes apply immediately.
 - The launcher that opens before the game has the same options, plus window size, full screen, integer or smooth scaling, and Widescreen.
+- The launcher, the menus and the option texts are in Brazilian Portuguese when Windows is set to Portuguese, and in English otherwise.
 
 ![In-game menu](docs/screenshots/ingame-menu.png)
 

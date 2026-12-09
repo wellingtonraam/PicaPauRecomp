@@ -15,16 +15,141 @@
  *   scenery = 0 | 1
  *   fps = 0 | 1
  *
+ *   [gameplay]          changes game logic; everything off by default
+ *   reach = 0 | 1           attack reach (picapau_gameplay.c)
+ *   jump = 0 | 1            jump feel (picapau_gameplay.c)
+ *   autopeck = 0 | 1        hold B to keep pecking
+ *   jumppress = 0 | 1       jump only on a fresh press of C
+ *
  * Environment variables PICAPAU_HUD / PICAPAU_GHOSTS still override the file
  * (picapau_spec.c), so scripted tests keep working. Presentation only.
  */
 #include "picapau_options.h"
 #include "picapau_video.h"
+#include "picapau_gameplay.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static char s_ini[1024];
+
+/* Language: Brazilian Portuguese when Windows' display language is
+ * Portuguese (or LANG starts with "pt" elsewhere), English otherwise. The
+ * environment variable PICAPAU_LANG = en | pt overrides it. The launcher
+ * (recomp-ui, patched in patches/recomp-ui) uses the same rule. */
+#ifdef _WIN32
+__declspec(dllimport) unsigned short __stdcall GetUserDefaultUILanguage(void);
+#endif
+int picapau_lang_pt(void)
+{
+    static int pt = -1;
+    if (pt < 0) {
+        const char *e = getenv("PICAPAU_LANG");
+        if (e && *e) pt = (e[0] == 'p' || e[0] == 'P');
+        else {
+#ifdef _WIN32
+            pt = (GetUserDefaultUILanguage() & 0x3FF) == 0x16;   /* LANG_PORTUGUESE */
+#else
+            const char *l = getenv("LANG");
+            pt = l && l[0] == 'p' && l[1] == 't';
+#endif
+        }
+    }
+    return pt;
+}
+
+static const struct { const char *en, *pt; } k_pt[] = {
+    { "Pica-Pau: remaster", "Pica-Pau: remaster" },
+    { "Pica-Pau: gameplay", "Pica-Pau: jogabilidade" },
+    { "Presentation", "Apresentação" },
+    { "Gameplay", "Jogabilidade" },
+    { "On", "Ligado" },
+    { "Off", "Desligado" },
+    { "Original", "Original" },
+    { "Original position", "Posição original" },
+    { "Screen edges", "Bordas da tela" },
+    { "16:9 safe area", "Área segura 16:9" },
+    { "HUD", "HUD" },
+    { "HUD position", "Posição do HUD" },
+    { "HUD position on the wide screen.", "Posição do HUD na tela larga." },
+    { "HUD at the edges (widescreen)", "HUD nas bordas (widescreen)" },
+    { "Moves score, money, lives and energy to the edges of the wide screen. Off keeps the HUD where the Mega Drive had it. Presentation only.",
+      "Leva pontos, dinheiro, vidas e energia para as bordas da tela larga. Desligado, o HUD fica onde o Mega Drive o colocava. Só visual." },
+    { "Screen edges, or limited to a centred 16:9 area.", "Nas bordas da tela ou dentro de uma área 16:9 centralizada." },
+    { "Object preview in the margins", "Prévia de objetos nas margens" },
+    { "Shows enemies and items the game has not spawned yet in the side margins.",
+      "Mostra nas margens laterais inimigos e itens que o jogo ainda não criou." },
+    { "Shows enemies and items the game has not spawned yet in the side margins, without activating them. The real object spawns at the same spot when it comes into range.",
+      "Mostra nas margens laterais inimigos e itens que o jogo ainda não criou, sem ativá-los. O objeto de verdade aparece no mesmo lugar quando entra na tela." },
+    { "Sprite shadows", "Sombra dos sprites" },
+    { "Drop shadow for characters and objects (+2,+2, 35%).", "Sombra projetada de personagens e objetos (+2,+2, 35%)." },
+    { "Drop shadow for characters and objects: 2 px down and right, 35% darker, no blur. The HUD gets no shadow. Presentation only.",
+      "Sombra projetada de personagens e objetos: 2 px para baixo e para a direita, 35% mais escura, sem desfoque. O HUD não tem sombra. Só visual." },
+    { "Scenery shadows", "Sombra do cenário" },
+    { "Trees, ground and bushes cast the same shadow onto the background.",
+      "Árvores, chão e arbustos projetam a mesma sombra no fundo." },
+    { "Trees, ground and bushes (front layer) cast the same shadow as the characters onto the background: 2 px down and right, 35% darker. Presentation only.",
+      "Árvores, chão e arbustos (camada da frente) projetam no fundo a mesma sombra dos personagens: 2 px para baixo e para a direita, 35% mais escura. Só visual." },
+    { "Ground contact shadows", "Sombra no chão" },
+    { "Oval shadow under characters.", "Sombra oval sob os personagens." },
+    { "Oval shadow on the ground under characters that shrinks when they jump. Presentation only.",
+      "Sombra oval no chão sob os personagens, que diminui quando eles pulam. Só visual." },
+    { "Sky gradient", "Céu em degradê" },
+    { "Blue gradient in the stage sky.", "Degradê azul no céu das fases." },
+    { "Replaces the flat stage sky with a gradient: deeper blue at the top, pale near the horizon. Presentation only.",
+      "Troca o céu chapado das fases por um degradê: azul mais forte no alto e claro perto do horizonte. Só visual." },
+    { "Vivid colours", "Cores vivas" },
+    { "Saturation +20%, same brightness.", "Saturação +20%, mesmo brilho." },
+    { "Raises colour saturation by 20% while keeping brightness. Presentation only.",
+      "Aumenta a saturação das cores em 20% sem mudar o brilho. Só visual." },
+    { "Background depth", "Profundidade do fundo" },
+    { "Light bluish haze on the far layer.", "Névoa azulada leve na camada do fundo." },
+    { "Adds a light bluish haze to the far layer (mountains, distant trees) so it reads as distant. Presentation only.",
+      "Coloca uma névoa azulada leve na camada do fundo (montanhas, árvores distantes) para ela parecer longe. Só visual." },
+    { "Lighting and vignette", "Iluminação e vinheta" },
+    { "Soft light from the top left and darkened corners.", "Luz suave vinda do alto à esquerda e cantos escurecidos." },
+    { "Soft light from the top left, a slightly brighter top and gently darkened corners. Presentation only.",
+      "Luz suave vinda do alto à esquerda, parte de cima um pouco mais clara e cantos levemente escurecidos. Só visual." },
+    { "Particles", "Partículas" },
+    { "Particles (leaves and sparkles)", "Partículas (folhas e brilhos)" },
+    { "Falling leaves and floating sparkles.", "Folhas caindo e brilhos flutuando." },
+    { "Falling leaves and small floating sparkles across the stage. Presentation only.",
+      "Folhas caindo e pequenos brilhos flutuando pela fase. Só visual." },
+    { "Bloom", "Bloom" },
+    { "Soft glow on items and bright sprite parts.", "Brilho suave nos itens e nas partes claras dos sprites." },
+    { "Soft glow around the brightest sprite pixels, such as items and coins. Presentation only.",
+      "Brilho suave em volta dos pixels mais claros dos sprites, como itens e moedas. Só visual." },
+    { "FPS counter", "Contador de FPS" },
+    { "Shows the real frame rate in the top-right corner.", "Mostra a taxa de quadros real no canto superior direito." },
+    { "Shows the real frame rate (half-second average) in the top-right corner on every screen. Presentation only.",
+      "Mostra a taxa de quadros real (média de meio segundo) no canto superior direito, em todas as telas. Só visual." },
+    { "Larger attack reach", "Alcance de ataque maior" },
+    { "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Pica-Pau's own hit area and the enemies' do not change. Changes gameplay.",
+      "Ligado: a bicada acerta tudo numa área de 15x15 px na ponta do bico, então não é mais preciso entrar no inimigo para acertá-lo. Desligado: a bicada original, de 5x5 px. A área em que o Pica-Pau e os inimigos são atingidos não muda. Altera a jogabilidade." },
+    { "Peck hit area", "Área da bicada" },
+    { "Larger: about 15x15 px. The original peck is 5x5 px.", "Maior: cerca de 15x15 px. A bicada original tem 5x5 px." },
+    { "Modern jump", "Pulo moderno" },
+    { "On: Super Mario World style. In the air Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.",
+      "Ligado: estilo Super Mario World. No ar, o Pica-Pau anda enquanto você segura uma direção, para quando você solta e vira quando você inverte, em vez de ser arremessado para a frente; soltar o botão cedo dá um pulo mais baixo. O pulo completo mantém a altura e a distância originais. Desligado: o pulo original. Altera a jogabilidade." },
+    { "Jump style", "Estilo do pulo" },
+    { "Modern", "Moderno" },
+    { "Modern + short hop", "Moderno + pulo curto" },
+    { "Hold to attack", "Segurar para atacar" },
+    { "On: holding the attack button keeps Pica-Pau pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.",
+      "Ligado: segurando o botão de ataque, o Pica-Pau bica sem parar, sem pausa entre as bicadas. Desligado: o original, que fica parado cerca de um terço de segundo entre uma bicada e outra. Altera a jogabilidade." },
+    { "Jump on press", "Pular só ao apertar" },
+    { "On: holding the jump button after a landing does not jump again; release it and press it for the next jump. Off: the original, which keeps jumping while the button is held. Changes gameplay.",
+      "Ligado: segurando o botão de pulo, o Pica-Pau não pula de novo ao pousar; solte e aperte para o próximo pulo. Desligado: o original, que continua pulando enquanto o botão está apertado. Altera a jogabilidade." },
+};
+
+const char *picapau_tr(const char *en)
+{
+    if (!en || !picapau_lang_pt()) return en;
+    for (size_t i = 0; i < sizeof k_pt / sizeof k_pt[0]; ++i)
+        if (!strcmp(k_pt[i].en, en)) return k_pt[i].pt;
+    return en;
+}
+
 
 static const char *hud_name(int m)
 {
@@ -48,8 +173,10 @@ static void trim(char *s)
     if (b != s) memmove(s, b, strlen(b) + 1);
 }
 
+static void localize_menu(void);
 void picapau_options_load(const char *settings_path)
 {
+    localize_menu();
     s_ini[0] = 0;
     if (settings_path && *settings_path) {
         const char *slash = strrchr(settings_path, '/');
@@ -85,6 +212,10 @@ void picapau_options_load(const char *settings_path)
         else if (!strcmp(key, "contact")) picapau_video_set_contact(atoi(val) != 0);
         else if (!strcmp(key, "scenery")) picapau_video_set_scenery_shadows(atoi(val) != 0);
         else if (!strcmp(key, "fps")) picapau_video_set_fps(atoi(val) != 0);
+        else if (!strcmp(key, "reach")) picapau_gameplay_set_reach(atoi(val));
+        else if (!strcmp(key, "jump")) picapau_gameplay_set_jump(atoi(val));
+        else if (!strcmp(key, "autopeck")) picapau_gameplay_set_autopeck(atoi(val) != 0);
+        else if (!strcmp(key, "jumppress")) picapau_gameplay_set_jumppress(atoi(val) != 0);
     }
     fclose(f);
 }
@@ -101,6 +232,9 @@ int picapau_options_save(void)
             picapau_video_depth(), picapau_video_light(),
             picapau_video_particles(), picapau_video_bloom(), picapau_video_contact(),
             picapau_video_scenery_shadows(), picapau_video_fps());
+    fprintf(f, "\n# Gameplay: changes game logic (0 = original)\n[gameplay]\nreach = %d\njump = %d\nautopeck = %d\njumppress = %d\n",
+            picapau_gameplay_reach(), picapau_gameplay_jump(),
+            picapau_gameplay_autopeck(), picapau_gameplay_jumppress());
     return fclose(f) == 0;
 }
 
@@ -113,9 +247,19 @@ static void s_hud(int v) { picapau_video_set_hud(v); }
     static void s_##name(int v) { picapau_video_set_##name(v); }
 BOOL_ROW(ghosts) BOOL_ROW(shadows) BOOL_ROW(scenery_shadows) BOOL_ROW(contact)
 BOOL_ROW(sky) BOOL_ROW(vivid) BOOL_ROW(depth) BOOL_ROW(light) BOOL_ROW(particles) BOOL_ROW(bloom) BOOL_ROW(fps)
-static const char *const s_hud_choices[] = { "Original", "Screen edges", "16:9 safe area" };
+static const char *s_hud_choices[] = { "Original", "Screen edges", "16:9 safe area" };
+/* Gameplay rows: they change game logic, so they get their own section. */
+static int g_reach(void) { return picapau_gameplay_reach(); }
+static void s_reach(int v) { picapau_gameplay_set_reach(v); }
+static int g_jump(void) { return picapau_gameplay_jump(); }
+static void s_jump(int v) { picapau_gameplay_set_jump(v); }
+static int g_autopeck(void) { return picapau_gameplay_autopeck(); }
+static void s_autopeck(int v) { picapau_gameplay_set_autopeck(v); }
+static int g_jumppress(void) { return picapau_gameplay_jumppress(); }
+static void s_jumppress(int v) { picapau_gameplay_set_jumppress(v); }
 #define SEC "Pica-Pau: remaster"
-const GameMenuItem picapau_menu_items[] = {
+#define GSEC "Pica-Pau: gameplay"
+GameMenuItem picapau_menu_items[] = {
     { "picapau.hud", SEC, "HUD", "HUD position on the wide screen.", 1, s_hud_choices, 3, g_hud, s_hud },
     { "picapau.ghosts", SEC, "Object preview in the margins", "Shows enemies and items the game has not spawned yet in the side margins.", 0, NULL, 0, g_ghosts, s_ghosts },
     { "picapau.shadows", SEC, "Sprite shadows", "Drop shadow for characters and objects (+2,+2, 35%).", 0, NULL, 0, g_shadows, s_shadows },
@@ -128,14 +272,35 @@ const GameMenuItem picapau_menu_items[] = {
     { "picapau.particles", SEC, "Particles", "Falling leaves and floating sparkles.", 0, NULL, 0, g_particles, s_particles },
     { "picapau.bloom", SEC, "Bloom", "Soft glow on items and bright sprite parts.", 0, NULL, 0, g_bloom, s_bloom },
     { "picapau.fps", SEC, "FPS counter", "Shows the real frame rate in the top-right corner.", 0, NULL, 0, g_fps, s_fps },
+    { "picapau.reach", GSEC, "Larger attack reach", "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Pica-Pau's own hit area and the enemies' do not change. Changes gameplay.", 0, NULL, 0, g_reach, s_reach },
+    { "picapau.jump", GSEC, "Modern jump", "On: Super Mario World style. In the air Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.", 0, NULL, 0, g_jump, s_jump },
+    { "picapau.autopeck", GSEC, "Hold to attack", "On: holding the attack button keeps Pica-Pau pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.", 0, NULL, 0, g_autopeck, s_autopeck },
+    { "picapau.jumppress", GSEC, "Jump on press", "On: holding the jump button after a landing does not jump again; release it and press it for the next jump. Off: the original, which keeps jumping while the button is held. Changes gameplay.", 0, NULL, 0, g_jumppress, s_jumppress },
 };
 const int picapau_menu_item_count = (int)(sizeof picapau_menu_items / sizeof picapau_menu_items[0]);
 void picapau_options_menu_save(void) { picapau_options_save(); }
+
+/* Translate the menu rows once, before the menu is built. */
+static void localize_menu(void)
+{
+    static int done;
+    if (done || !picapau_lang_pt()) return;
+    done = 1;
+    for (int i = 0; i < picapau_menu_item_count; ++i) {
+        GameMenuItem *it = &picapau_menu_items[i];
+        it->section = picapau_tr(it->section);
+        it->label = picapau_tr(it->label);
+        it->description = picapau_tr(it->description);
+    }
+    for (size_t i = 0; i < sizeof s_hud_choices / sizeof s_hud_choices[0]; ++i)
+        s_hud_choices[i] = picapau_tr(s_hud_choices[i]);
+}
 
 #if RECOMP_LAUNCHER
 #include "app_launcher.h"
 
 #define COPY(dst, src) snprintf((dst), sizeof(dst), "%s", (src))
+#define COPYT(dst, src) COPY(dst, picapau_tr(src))   /* shown to the player */
 #define PKG "picapau-presentation"
 
 static RecompLauncherCModProvider s_base, s_wrap;
@@ -143,6 +308,12 @@ static int s_staged_hud = -1, s_staged_ghosts = -1, s_staged_shadows = -1, s_sta
 static int s_staged_depth = -1, s_staged_light = -1;
 static int s_staged_particles = -1, s_staged_bloom = -1, s_staged_contact = -1;
 static int s_staged_scenery = -1, s_staged_fps = -1;
+static int s_staged_reach = -1;
+static int s_staged_jump = -1;
+static int s_staged_autopeck = -1, s_staged_jumppress = -1;
+static const char *const k_jump_values[] = { "original", "modern", "hop" };
+#define PKG_GAMEPLAY "picapau-gameplay"
+static const char *const k_reach_values[] = { "original", "larger", "much", "huge" };
 static char s_err[256];
 
 static int staged_hud(void) { return s_staged_hud >= 0 ? s_staged_hud : picapau_video_hud(); }
@@ -159,82 +330,131 @@ static int staged_contact(void) { return s_staged_contact >= 0 ? s_staged_contac
 static int staged_scenery(void) { return s_staged_scenery >= 0 ? s_staged_scenery : picapau_video_scenery_shadows(); }
 
 static int staged_fps(void) { return s_staged_fps >= 0 ? s_staged_fps : picapau_video_fps(); }
+static int staged_reach(void) { return s_staged_reach >= 0 ? s_staged_reach : picapau_gameplay_reach(); }
+static int staged_jump(void) { return s_staged_jump >= 0 ? s_staged_jump : picapau_gameplay_jump(); }
+static int staged_autopeck(void) { return s_staged_autopeck >= 0 ? s_staged_autopeck : picapau_gameplay_autopeck(); }
+static int staged_jumppress(void) { return s_staged_jumppress >= 0 ? s_staged_jumppress : picapau_gameplay_jumppress(); }
 static int base_count(void *ctx) { return s_base.feature_count ? s_base.feature_count(ctx) : 0; }
-static int own(const char *pkg) { return pkg && !strcmp(pkg, PKG); }
+static int own(const char *pkg) { return pkg && (!strcmp(pkg, PKG) || !strcmp(pkg, PKG_GAMEPLAY)); }
 
-static int w_count(void *ctx) { return base_count(ctx) + 12; }
+static int w_count(void *ctx) { return base_count(ctx) + 16; }
 
 static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
 {
     int n = base_count(ctx);
     if (i < n) return s_base.feature_get(ctx, i, out);
-    if (!out || i > n + 11) return 0;
+    if (!out || i > n + 15) return 0;
     memset(out, 0, sizeof *out);
-    COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: remaster");
+    if (i == n + 14 || i == n + 15) {
+        int peck = i == n + 14;
+        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Pica-Pau: gameplay");
+        COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
+        COPYT(out->group, "Gameplay");
+        if (peck) {
+            COPY(out->id, "autopeck"); COPYT(out->name, "Hold to attack");
+            COPYT(out->description, "On: holding the attack button keeps Pica-Pau pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.");
+            out->enabled = staged_autopeck();
+        } else {
+            COPY(out->id, "jumppress"); COPYT(out->name, "Jump on press");
+            COPYT(out->description, "On: holding the jump button after a landing does not jump again; release it and press it for the next jump. Off: the original, which keeps jumping while the button is held. Changes gameplay.");
+            out->enabled = staged_jumppress();
+        }
+        COPYT(out->status, out->enabled ? "On" : "Off");
+        out->quick = 1;
+        return 1;
+    }
+    if (i == n + 13) {
+        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Pica-Pau: gameplay");
+        COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
+        COPYT(out->group, "Gameplay");
+        COPY(out->id, "jump"); COPYT(out->name, "Modern jump");
+        COPYT(out->description, "On: Super Mario World style. In the air Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.");
+        int j = staged_jump();
+        out->enabled = j != PICAPAU_JUMP_ORIGINAL;
+        out->option_count = 0;
+        COPYT(out->status, j ? "On" : "Off");
+        out->quick = 1;
+        return 1;
+    }
+    if (i == n + 12) {
+        /* Gameplay: a separate package, because it changes game logic. */
+        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Pica-Pau: gameplay");
+        COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
+        COPYT(out->group, "Gameplay");
+        COPY(out->id, "reach"); COPYT(out->name, "Larger attack reach");
+        COPYT(out->description, "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Pica-Pau's own hit area and the enemies' do not change. Changes gameplay.");
+        int r = staged_reach();
+        out->enabled = r != PICAPAU_REACH_ORIGINAL;
+        out->option_count = 0;   /* one size: on = Larger */
+        COPYT(out->status, r ? "On" : "Off");
+        out->quick = 1;
+        return 1;
+    }
+    COPY(out->package_id, PKG); COPYT(out->package_name, "Pica-Pau: remaster");
     COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
-    COPY(out->group, "Presentation");
+    COPYT(out->group, "Presentation");
     if (i == n) {
-        COPY(out->id, "hud"); COPY(out->name, "HUD at the edges (widescreen)");
-        COPY(out->description, "Moves score, money, lives and energy to the edges of the wide screen. Off keeps the HUD where the Mega Drive had it. Presentation only.");
+        COPY(out->id, "hud"); COPYT(out->name, "HUD at the edges (widescreen)");
+        COPYT(out->description, "Moves score, money, lives and energy to the edges of the wide screen. Off keeps the HUD where the Mega Drive had it. Presentation only.");
         out->enabled = staged_hud() != PICAPAU_HUD_ORIGINAL;
         out->option_count = 1;
-        COPY(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "16:9 safe area" :
+        COPYT(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "16:9 safe area" :
              staged_hud() == PICAPAU_HUD_EDGES ? "Screen edges" : "Original position");
     } else if (i == n + 3) {
-        COPY(out->id, "sky"); COPY(out->name, "Sky gradient");
-        COPY(out->description, "Replaces the flat stage sky with a gradient: deeper blue at the top, pale near the horizon. Presentation only (widescreen).");
+        COPY(out->id, "sky"); COPYT(out->name, "Sky gradient");
+        COPYT(out->description, "Replaces the flat stage sky with a gradient: deeper blue at the top, pale near the horizon. Presentation only.");
         out->enabled = staged_sky();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 4) {
-        COPY(out->id, "vivid"); COPY(out->name, "Vivid colours");
-        COPY(out->description, "Raises colour saturation by 20% while keeping brightness. Presentation only (widescreen).");
+        COPY(out->id, "vivid"); COPYT(out->name, "Vivid colours");
+        COPYT(out->description, "Raises colour saturation by 20% while keeping brightness. Presentation only.");
         out->enabled = staged_vivid();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 5) {
-        COPY(out->id, "depth"); COPY(out->name, "Background depth");
-        COPY(out->description, "Adds a light bluish haze to the far layer (mountains, distant trees) so it reads as distant. Presentation only (widescreen).");
+        COPY(out->id, "depth"); COPYT(out->name, "Background depth");
+        COPYT(out->description, "Adds a light bluish haze to the far layer (mountains, distant trees) so it reads as distant. Presentation only.");
         out->enabled = staged_depth();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 6) {
-        COPY(out->id, "light"); COPY(out->name, "Lighting and vignette");
-        COPY(out->description, "Soft light from the top left, a slightly brighter top and gently darkened corners. Presentation only (widescreen).");
+        COPY(out->id, "light"); COPYT(out->name, "Lighting and vignette");
+        COPYT(out->description, "Soft light from the top left, a slightly brighter top and gently darkened corners. Presentation only.");
         out->enabled = staged_light();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 7) {
-        COPY(out->id, "particles"); COPY(out->name, "Particles (leaves and sparkles)");
-        COPY(out->description, "Falling leaves and small floating sparkles across the stage. Presentation only (widescreen).");
+        COPY(out->id, "particles"); COPYT(out->name, "Particles (leaves and sparkles)");
+        COPYT(out->description, "Falling leaves and small floating sparkles across the stage. Presentation only.");
         out->enabled = staged_particles();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 8) {
-        COPY(out->id, "bloom"); COPY(out->name, "Bloom");
-        COPY(out->description, "Soft glow around the brightest sprite pixels, such as items and coins. Presentation only (widescreen).");
+        COPY(out->id, "bloom"); COPYT(out->name, "Bloom");
+        COPYT(out->description, "Soft glow around the brightest sprite pixels, such as items and coins. Presentation only.");
         out->enabled = staged_bloom();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 9) {
-        COPY(out->id, "contact"); COPY(out->name, "Ground contact shadows");
-        COPY(out->description, "Oval shadow on the ground under characters that shrinks when they jump. Presentation only (widescreen).");
+        COPY(out->id, "contact"); COPYT(out->name, "Ground contact shadows");
+        COPYT(out->description, "Oval shadow on the ground under characters that shrinks when they jump. Presentation only.");
         out->enabled = staged_contact();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 11) {
-        COPY(out->id, "fps"); COPY(out->name, "FPS counter");
-        COPY(out->description, "Shows the real frame rate (half-second average) in the top-right corner on every screen. Presentation only.");
+        COPY(out->id, "fps"); COPYT(out->name, "FPS counter");
+        COPYT(out->description, "Shows the real frame rate (half-second average) in the top-right corner on every screen. Presentation only.");
         out->enabled = staged_fps();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 10) {
-        COPY(out->id, "scenery"); COPY(out->name, "Scenery shadows");
-        COPY(out->description, "Trees, ground and bushes (front layer) cast the same shadow as the characters onto the background: 2 px down and right, 35% darker. Presentation only (widescreen).");
+        COPY(out->id, "scenery"); COPYT(out->name, "Scenery shadows");
+        COPYT(out->description, "Trees, ground and bushes (front layer) cast the same shadow as the characters onto the background: 2 px down and right, 35% darker. Presentation only.");
         out->enabled = staged_scenery();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 2) {
-        COPY(out->id, "shadows"); COPY(out->name, "Sprite shadows");
-        COPY(out->description, "Drop shadow for characters and objects: 2 px down and right, 35% darker, no blur. The HUD gets no shadow. Presentation only (widescreen).");
+        COPY(out->id, "shadows"); COPYT(out->name, "Sprite shadows");
+        COPYT(out->description, "Drop shadow for characters and objects: 2 px down and right, 35% darker, no blur. The HUD gets no shadow. Presentation only.");
         out->enabled = staged_shadows();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     } else {
-        COPY(out->id, "ghosts"); COPY(out->name, "Object preview in the margins");
-        COPY(out->description, "Shows enemies and items the game has not spawned yet in the side margins, without activating them. The real object spawns at the same spot when it comes into range.");
+        COPY(out->id, "ghosts"); COPYT(out->name, "Object preview in the margins");
+        COPYT(out->description, "Shows enemies and items the game has not spawned yet in the side margins, without activating them. The real object spawns at the same spot when it comes into range.");
         out->enabled = staged_ghosts();
-        COPY(out->status, out->enabled ? "On" : "Off");
+        COPYT(out->status, out->enabled ? "On" : "Off");
     }
     out->quick = 1;
     return 1;
@@ -243,11 +463,31 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
 static int w_option(void *ctx, const char *pkg, const char *feat, int i, RecompLauncherCModOption *out)
 {
     if (!own(pkg)) return s_base.feature_option_get ? s_base.feature_option_get(ctx, pkg, feat, i, out) : 0;
+    if (out && i == 0 && feat && !strcmp(feat, "jump")) {
+        memset(out, 0, sizeof *out);
+        out->type = RECOMP_MOD_OPTION_CHOICE; out->step = 1; out->choice_count = 2;
+        COPY(out->id, "style"); COPYT(out->label, "Jump style");
+        COPYT(out->description, "Modern: steady forward speed in a running jump, new arc, any press gives about the original height. Modern + short hop: releasing the button early gives a lower jump; hold it for the full jump.");
+        int j = staged_jump();
+        COPY(out->value, k_jump_values[j ? j : 1]);
+        COPY(out->default_value, "modern");
+        return 1;
+    }
+    if (out && i == 0 && feat && !strcmp(feat, "reach")) {
+        memset(out, 0, sizeof *out);
+        out->type = RECOMP_MOD_OPTION_CHOICE; out->step = 1; out->choice_count = 3;
+        COPY(out->id, "size"); COPYT(out->label, "Peck hit area");
+        COPYT(out->description, "Larger: about 15x15 px. The original peck is 5x5 px.");
+        int r = staged_reach();
+        COPY(out->value, k_reach_values[r ? r : 1]);
+        COPY(out->default_value, "larger");
+        return 1;
+    }
     if (!out || i != 0 || !feat || strcmp(feat, "hud")) return 0;
     memset(out, 0, sizeof *out);
     out->type = RECOMP_MOD_OPTION_CHOICE; out->step = 1; out->choice_count = 2;
-    COPY(out->id, "mode"); COPY(out->label, "HUD position");
-    COPY(out->description, "Screen edges, or limited to a centred 16:9 area.");
+    COPY(out->id, "mode"); COPYT(out->label, "HUD position");
+    COPYT(out->description, "Screen edges, or limited to a centred 16:9 area.");
     COPY(out->value, staged_hud() == PICAPAU_HUD_SAFE ? "safe" : "edges");
     COPY(out->default_value, "edges");
     return 1;
@@ -258,10 +498,23 @@ static int w_choice(void *ctx, const char *pkg, const char *feat, const char *op
 {
     if (!own(pkg))
         return s_base.feature_choice_get ? s_base.feature_choice_get(ctx, pkg, feat, opt, i, out) : 0;
+    if (out && opt && !strcmp(opt, "style") && i >= 0 && i < 2) {
+        memset(out, 0, sizeof *out);
+        COPY(out->value, k_jump_values[i + 1]);
+        COPYT(out->label, i ? "Modern + short hop" : "Modern");
+        return 1;
+    }
+    if (out && opt && !strcmp(opt, "size") && i >= 0 && i < 3) {
+        static const char *const labels[] = { "Larger", "Much larger", "Huge" };
+        memset(out, 0, sizeof *out);
+        COPY(out->value, k_reach_values[i + 1]);
+        COPYT(out->label, labels[i]);
+        return 1;
+    }
     if (!out || !opt || strcmp(opt, "mode") || i < 0 || i > 1) return 0;
     memset(out, 0, sizeof *out);
     COPY(out->value, i ? "safe" : "edges");
-    COPY(out->label, i ? "16:9 safe area" : "Screen edges");
+    COPYT(out->label, i ? "16:9 safe area" : "Screen edges");
     return 1;
 }
 
@@ -284,12 +537,34 @@ static int w_enable(void *ctx, const char *pkg, const char *feat, int on)
     if (feat && !strcmp(feat, "contact")) { s_staged_contact = on != 0; return 1; }
     if (feat && !strcmp(feat, "scenery")) { s_staged_scenery = on != 0; return 1; }
     if (feat && !strcmp(feat, "fps")) { s_staged_fps = on != 0; return 1; }
+    if (feat && !strcmp(feat, "autopeck")) { s_staged_autopeck = on != 0; return 1; }
+    if (feat && !strcmp(feat, "jumppress")) { s_staged_jumppress = on != 0; return 1; }
+    if (feat && !strcmp(feat, "jump")) {
+        if (!on) s_staged_jump = PICAPAU_JUMP_ORIGINAL;
+        else if (staged_jump() == PICAPAU_JUMP_ORIGINAL) s_staged_jump = 1;
+        return 1;
+    }
+    if (feat && !strcmp(feat, "reach")) {
+        if (!on) s_staged_reach = PICAPAU_REACH_ORIGINAL;
+        else if (staged_reach() == PICAPAU_REACH_ORIGINAL) s_staged_reach = 1;
+        return 1;
+    }
     return 0;
 }
 
 static int w_set(void *ctx, const char *pkg, const char *feat, const char *opt, const char *val)
 {
     if (!own(pkg)) return s_base.feature_set_option ? s_base.feature_set_option(ctx, pkg, feat, opt, val) : 0;
+    if (feat && !strcmp(feat, "jump") && opt && !strcmp(opt, "style")) {
+        for (int k = 1; k <= PICAPAU_JUMP_MAX; ++k)
+            if (val && !strcmp(val, k_jump_values[k])) { s_staged_jump = k; return 1; }
+        return 0;
+    }
+    if (feat && !strcmp(feat, "reach") && opt && !strcmp(opt, "size")) {
+        for (int k = 1; k <= PICAPAU_REACH_MAX; ++k)
+            if (val && !strcmp(val, k_reach_values[k])) { s_staged_reach = k; return 1; }
+        return 0;
+    }
     if (!feat || strcmp(feat, "hud") || !opt || strcmp(opt, "mode")) return 0;
     int m = hud_index(val);
     if (m != PICAPAU_HUD_EDGES && m != PICAPAU_HUD_SAFE) return 0;
@@ -316,6 +591,13 @@ static int w_commit(void *ctx, const char *image)
     s_staged_scenery = -1;
     if (s_staged_fps >= 0) picapau_video_set_fps(s_staged_fps);
     s_staged_fps = -1;
+    if (s_staged_reach >= 0) picapau_gameplay_set_reach(s_staged_reach);
+    s_staged_reach = -1;
+    if (s_staged_jump >= 0) picapau_gameplay_set_jump(s_staged_jump);
+    s_staged_jump = -1;
+    if (s_staged_autopeck >= 0) picapau_gameplay_set_autopeck(s_staged_autopeck);
+    if (s_staged_jumppress >= 0) picapau_gameplay_set_jumppress(s_staged_jumppress);
+    s_staged_autopeck = s_staged_jumppress = -1;
     s_staged_depth = s_staged_light = -1;
     s_staged_particles = s_staged_bloom = s_staged_contact = -1;
     if (!picapau_options_save()) { COPY(s_err, "Could not save picapau.ini"); ok = 0; }

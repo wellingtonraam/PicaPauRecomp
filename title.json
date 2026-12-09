@@ -1,7 +1,7 @@
 {
   "format": 1,
   "project": "PicaPauRecomp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "programs": [
     {
       "target": "PicaPauRecomp",
@@ -13,7 +13,9 @@
       "sources": [
         "game/picapau_spec.c",
         "game/picapau_video.c",
-        "game/picapau_options.c"
+        "game/picapau_options.c",
+        "game/picapau_gameplay.c",
+        "game/picapau_icon.rc"
       ],
       "cartridge": {
         "crc32": "7B2E416D",
