@@ -94,7 +94,7 @@ int picapau_options_save(void)
     if (!s_ini[0]) return 0;
     FILE *f = fopen(s_ini, "wb");
     if (!f) return 0;
-    fprintf(f, "# Pica-Pau Recomp: opcoes de apresentacao (editaveis pelo configurador)\n"
+    fprintf(f, "# Pica-Pau Recomp: presentation options (edited by the launcher and the in-game menu)\n"
                "[presentation]\nhud = %s\nghosts = %d\nshadows = %d\nsky = %d\nvivid = %d\ndepth = %d\nlight = %d\nparticles = %d\nbloom = %d\ncontact = %d\nscenery = %d\nfps = %d\n",
             hud_name(picapau_video_hud()), picapau_video_ghosts(), picapau_video_shadows(),
             picapau_video_sky(), picapau_video_vivid(),
@@ -113,21 +113,21 @@ static void s_hud(int v) { picapau_video_set_hud(v); }
     static void s_##name(int v) { picapau_video_set_##name(v); }
 BOOL_ROW(ghosts) BOOL_ROW(shadows) BOOL_ROW(scenery_shadows) BOOL_ROW(contact)
 BOOL_ROW(sky) BOOL_ROW(vivid) BOOL_ROW(depth) BOOL_ROW(light) BOOL_ROW(particles) BOOL_ROW(bloom) BOOL_ROW(fps)
-static const char *const s_hud_choices[] = { "Original", "Bordas da tela", "Area segura 16:9" };
+static const char *const s_hud_choices[] = { "Original", "Screen edges", "16:9 safe area" };
 #define SEC "Pica-Pau: remaster"
 const GameMenuItem picapau_menu_items[] = {
-    { "picapau.hud", SEC, "HUD", "Posicao do HUD na tela larga.", 1, s_hud_choices, 3, g_hud, s_hud },
-    { "picapau.ghosts", SEC, "Previa de objetos nas margens", "Mostra nas margens inimigos e itens que o jogo ainda nao criou.", 0, NULL, 0, g_ghosts, s_ghosts },
-    { "picapau.shadows", SEC, "Sombras dos sprites", "Sombra projetada dos personagens e objetos (+2,+2, 35%).", 0, NULL, 0, g_shadows, s_shadows },
-    { "picapau.scenery", SEC, "Sombras do cenario", "Arvores, chao e arbustos projetam a mesma sombra sobre o fundo.", 0, NULL, 0, g_scenery_shadows, s_scenery_shadows },
-    { "picapau.contact", SEC, "Sombra de contato no chao", "Sombra oval sob os personagens.", 0, NULL, 0, g_contact, s_contact },
-    { "picapau.sky", SEC, "Ceu em gradiente", "Degrade azul no ceu das fases.", 0, NULL, 0, g_sky, s_sky },
-    { "picapau.vivid", SEC, "Cores mais vivas", "Saturacao +20%, mesmo brilho.", 0, NULL, 0, g_vivid, s_vivid },
-    { "picapau.depth", SEC, "Profundidade no fundo", "Nevoa azulada leve na camada de fundo.", 0, NULL, 0, g_depth, s_depth },
-    { "picapau.light", SEC, "Iluminacao e vinheta", "Luz suave do alto a esquerda e cantos escurecidos.", 0, NULL, 0, g_light, s_light },
-    { "picapau.particles", SEC, "Particulas", "Folhas caindo e brilhos flutuando.", 0, NULL, 0, g_particles, s_particles },
-    { "picapau.bloom", SEC, "Brilho (bloom)", "Halo suave em itens e partes claras dos sprites.", 0, NULL, 0, g_bloom, s_bloom },
-    { "picapau.fps", SEC, "Contador de FPS", "Mostra a taxa de quadros real no canto superior direito.", 0, NULL, 0, g_fps, s_fps },
+    { "picapau.hud", SEC, "HUD", "HUD position on the wide screen.", 1, s_hud_choices, 3, g_hud, s_hud },
+    { "picapau.ghosts", SEC, "Object preview in the margins", "Shows enemies and items the game has not spawned yet in the side margins.", 0, NULL, 0, g_ghosts, s_ghosts },
+    { "picapau.shadows", SEC, "Sprite shadows", "Drop shadow for characters and objects (+2,+2, 35%).", 0, NULL, 0, g_shadows, s_shadows },
+    { "picapau.scenery", SEC, "Scenery shadows", "Trees, ground and bushes cast the same shadow onto the background.", 0, NULL, 0, g_scenery_shadows, s_scenery_shadows },
+    { "picapau.contact", SEC, "Ground contact shadows", "Oval shadow under characters.", 0, NULL, 0, g_contact, s_contact },
+    { "picapau.sky", SEC, "Sky gradient", "Blue gradient in the stage sky.", 0, NULL, 0, g_sky, s_sky },
+    { "picapau.vivid", SEC, "Vivid colours", "Saturation +20%, same brightness.", 0, NULL, 0, g_vivid, s_vivid },
+    { "picapau.depth", SEC, "Background depth", "Light bluish haze on the far layer.", 0, NULL, 0, g_depth, s_depth },
+    { "picapau.light", SEC, "Lighting and vignette", "Soft light from the top left and darkened corners.", 0, NULL, 0, g_light, s_light },
+    { "picapau.particles", SEC, "Particles", "Falling leaves and floating sparkles.", 0, NULL, 0, g_particles, s_particles },
+    { "picapau.bloom", SEC, "Bloom", "Soft glow on items and bright sprite parts.", 0, NULL, 0, g_bloom, s_bloom },
+    { "picapau.fps", SEC, "FPS counter", "Shows the real frame rate in the top-right corner.", 0, NULL, 0, g_fps, s_fps },
 };
 const int picapau_menu_item_count = (int)(sizeof picapau_menu_items / sizeof picapau_menu_items[0]);
 void picapau_options_menu_save(void) { picapau_options_save(); }
@@ -170,84 +170,71 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
     if (i < n) return s_base.feature_get(ctx, i, out);
     if (!out || i > n + 11) return 0;
     memset(out, 0, sizeof *out);
-    COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: widescreen");
+    COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: remaster");
     COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
     COPY(out->group, "Presentation");
     if (i == n) {
-        COPY(out->id, "hud"); COPY(out->name, "HUD nas bordas (widescreen)");
-        COPY(out->description, "Leva pontos, dinheiro, vidas e energia para as bordas da tela larga. "
-             "Desligado mantem o HUD na posicao original do Mega Drive. So muda a imagem.");
+        COPY(out->id, "hud"); COPY(out->name, "HUD at the edges (widescreen)");
+        COPY(out->description, "Moves score, money, lives and energy to the edges of the wide screen. Off keeps the HUD where the Mega Drive had it. Presentation only.");
         out->enabled = staged_hud() != PICAPAU_HUD_ORIGINAL;
         out->option_count = 1;
-        COPY(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "Area segura 16:9" :
-             staged_hud() == PICAPAU_HUD_EDGES ? "Bordas da tela" : "Posicao original");
+        COPY(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "16:9 safe area" :
+             staged_hud() == PICAPAU_HUD_EDGES ? "Screen edges" : "Original position");
     } else if (i == n + 3) {
-        COPY(out->id, "sky"); COPY(out->name, "Ceu em gradiente");
-        COPY(out->description, "Troca a cor lisa do ceu das fases por um degrade: azul mais forte no alto "
-             "e claro perto do horizonte. So muda a imagem (widescreen).");
+        COPY(out->id, "sky"); COPY(out->name, "Sky gradient");
+        COPY(out->description, "Replaces the flat stage sky with a gradient: deeper blue at the top, pale near the horizon. Presentation only (widescreen).");
         out->enabled = staged_sky();
-        COPY(out->status, out->enabled ? "Ligado" : "Desligado");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 4) {
-        COPY(out->id, "vivid"); COPY(out->name, "Cores mais vivas");
-        COPY(out->description, "Aumenta a saturacao das cores em 20%, mantendo o brilho. "
-             "So muda a imagem (widescreen).");
+        COPY(out->id, "vivid"); COPY(out->name, "Vivid colours");
+        COPY(out->description, "Raises colour saturation by 20% while keeping brightness. Presentation only (widescreen).");
         out->enabled = staged_vivid();
-        COPY(out->status, out->enabled ? "Ligado" : "Desligado");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 5) {
-        COPY(out->id, "depth"); COPY(out->name, "Profundidade no fundo");
-        COPY(out->description, "Aplica uma nevoa azulada leve na camada de fundo (montanhas, arvores distantes) "
-             "para dar sensacao de distancia. So muda a imagem (widescreen).");
+        COPY(out->id, "depth"); COPY(out->name, "Background depth");
+        COPY(out->description, "Adds a light bluish haze to the far layer (mountains, distant trees) so it reads as distant. Presentation only (widescreen).");
         out->enabled = staged_depth();
-        COPY(out->status, out->enabled ? "Ligada" : "Desligada");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 6) {
-        COPY(out->id, "light"); COPY(out->name, "Iluminacao e vinheta");
-        COPY(out->description, "Luz suave vinda do alto a esquerda, topo um pouco mais claro e cantos "
-             "levemente escurecidos. So muda a imagem (widescreen).");
+        COPY(out->id, "light"); COPY(out->name, "Lighting and vignette");
+        COPY(out->description, "Soft light from the top left, a slightly brighter top and gently darkened corners. Presentation only (widescreen).");
         out->enabled = staged_light();
-        COPY(out->status, out->enabled ? "Ligada" : "Desligada");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 7) {
-        COPY(out->id, "particles"); COPY(out->name, "Particulas (folhas e brilhos)");
-        COPY(out->description, "Folhas caindo e pequenos brilhos flutuando pela fase. "
-             "So muda a imagem (widescreen).");
+        COPY(out->id, "particles"); COPY(out->name, "Particles (leaves and sparkles)");
+        COPY(out->description, "Falling leaves and small floating sparkles across the stage. Presentation only (widescreen).");
         out->enabled = staged_particles();
-        COPY(out->status, out->enabled ? "Ligadas" : "Desligadas");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 8) {
-        COPY(out->id, "bloom"); COPY(out->name, "Brilho (bloom)");
-        COPY(out->description, "Halo suave em volta das partes mais claras dos sprites, como itens e moedas. "
-             "So muda a imagem (widescreen).");
+        COPY(out->id, "bloom"); COPY(out->name, "Bloom");
+        COPY(out->description, "Soft glow around the brightest sprite pixels, such as items and coins. Presentation only (widescreen).");
         out->enabled = staged_bloom();
-        COPY(out->status, out->enabled ? "Ligado" : "Desligado");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 9) {
-        COPY(out->id, "contact"); COPY(out->name, "Sombra de contato no chao");
-        COPY(out->description, "Sombra oval no chao embaixo dos personagens, que diminui quando pulam. "
-             "So muda a imagem (widescreen).");
+        COPY(out->id, "contact"); COPY(out->name, "Ground contact shadows");
+        COPY(out->description, "Oval shadow on the ground under characters that shrinks when they jump. Presentation only (widescreen).");
         out->enabled = staged_contact();
-        COPY(out->status, out->enabled ? "Ligada" : "Desligada");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 11) {
-        COPY(out->id, "fps"); COPY(out->name, "Contador de FPS");
-        COPY(out->description, "Mostra a taxa de quadros real (media de meio segundo) no canto superior "
-             "direito, em todas as telas. So muda a imagem.");
+        COPY(out->id, "fps"); COPY(out->name, "FPS counter");
+        COPY(out->description, "Shows the real frame rate (half-second average) in the top-right corner on every screen. Presentation only.");
         out->enabled = staged_fps();
-        COPY(out->status, out->enabled ? "Ligado" : "Desligado");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 10) {
-        COPY(out->id, "scenery"); COPY(out->name, "Sombras do cenario");
-        COPY(out->description, "Arvores, chao e arbustos (camada da frente) projetam a mesma sombra dos "
-             "personagens sobre o fundo: 2 px para baixo e para a direita, 35% mais escura. "
-             "So muda a imagem (widescreen).");
+        COPY(out->id, "scenery"); COPY(out->name, "Scenery shadows");
+        COPY(out->description, "Trees, ground and bushes (front layer) cast the same shadow as the characters onto the background: 2 px down and right, 35% darker. Presentation only (widescreen).");
         out->enabled = staged_scenery();
-        COPY(out->status, out->enabled ? "Ligadas" : "Desligadas");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else if (i == n + 2) {
-        COPY(out->id, "shadows"); COPY(out->name, "Sombras dos sprites");
-        COPY(out->description, "Sombra projetada dos personagens e objetos: 2 px para baixo e para a direita, "
-             "35% mais escura, sem desfoque. O HUD nao recebe sombra. So muda a imagem (widescreen).");
+        COPY(out->id, "shadows"); COPY(out->name, "Sprite shadows");
+        COPY(out->description, "Drop shadow for characters and objects: 2 px down and right, 35% darker, no blur. The HUD gets no shadow. Presentation only (widescreen).");
         out->enabled = staged_shadows();
-        COPY(out->status, out->enabled ? "Ligadas" : "Desligadas");
+        COPY(out->status, out->enabled ? "On" : "Off");
     } else {
-        COPY(out->id, "ghosts"); COPY(out->name, "Previa de objetos nas margens");
-        COPY(out->description, "Mostra nas margens os inimigos e itens que o jogo ainda nao criou, "
-             "sem ativa-los. O objeto real nasce no mesmo ponto quando entra no alcance do jogo.");
+        COPY(out->id, "ghosts"); COPY(out->name, "Object preview in the margins");
+        COPY(out->description, "Shows enemies and items the game has not spawned yet in the side margins, without activating them. The real object spawns at the same spot when it comes into range.");
         out->enabled = staged_ghosts();
-        COPY(out->status, out->enabled ? "Ligada" : "Desligada");
+        COPY(out->status, out->enabled ? "On" : "Off");
     }
     out->quick = 1;
     return 1;
@@ -259,8 +246,8 @@ static int w_option(void *ctx, const char *pkg, const char *feat, int i, RecompL
     if (!out || i != 0 || !feat || strcmp(feat, "hud")) return 0;
     memset(out, 0, sizeof *out);
     out->type = RECOMP_MOD_OPTION_CHOICE; out->step = 1; out->choice_count = 2;
-    COPY(out->id, "mode"); COPY(out->label, "Posicao do HUD");
-    COPY(out->description, "Bordas da tela, ou limitado a uma area 16:9 no centro.");
+    COPY(out->id, "mode"); COPY(out->label, "HUD position");
+    COPY(out->description, "Screen edges, or limited to a centred 16:9 area.");
     COPY(out->value, staged_hud() == PICAPAU_HUD_SAFE ? "safe" : "edges");
     COPY(out->default_value, "edges");
     return 1;
@@ -274,7 +261,7 @@ static int w_choice(void *ctx, const char *pkg, const char *feat, const char *op
     if (!out || !opt || strcmp(opt, "mode") || i < 0 || i > 1) return 0;
     memset(out, 0, sizeof *out);
     COPY(out->value, i ? "safe" : "edges");
-    COPY(out->label, i ? "Area segura 16:9" : "Bordas da tela");
+    COPY(out->label, i ? "16:9 safe area" : "Screen edges");
     return 1;
 }
 
@@ -331,7 +318,7 @@ static int w_commit(void *ctx, const char *image)
     s_staged_fps = -1;
     s_staged_depth = s_staged_light = -1;
     s_staged_particles = s_staged_bloom = s_staged_contact = -1;
-    if (!picapau_options_save()) { COPY(s_err, "Nao foi possivel salvar picapau.ini"); ok = 0; }
+    if (!picapau_options_save()) { COPY(s_err, "Could not save picapau.ini"); ok = 0; }
     return ok;
 }
 
