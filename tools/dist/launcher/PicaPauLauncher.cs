@@ -31,7 +31,9 @@ using System.Windows.Forms;
 
 static class L
 {
-    public static bool Pt = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt";
+    // The installer is English-only (the game is released worldwide); the
+    // Portuguese strings are kept for a possible language option later.
+    public static bool Pt = false;
     public static string T(string en, string pt) { return Pt ? pt : en; }
 }
 
@@ -451,8 +453,8 @@ class SetupForm : Form
     {
         pick.Enabled = false;
         cancel.Text = L.T("Cancel", "Cancelar");
-        info.Text = L.T("ROM verified. Building the game on this computer; this takes a few minutes...",
-                           "ROM verificada. Montando o jogo neste computador; isso leva alguns minutos...");
+        info.Text = L.T("ROM verified. Building the game on this computer; this usually takes about a minute...",
+                           "ROM verificada. Montando o jogo neste computador; isso costuma levar cerca de um minuto...");
         b.Progress = (p, t) => BeginInvoke((Action)(() =>
         {
             bar.Value = Math.Max(0, Math.Min(1000, (int)(p * 1000)));

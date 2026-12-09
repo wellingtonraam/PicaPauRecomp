@@ -1,7 +1,7 @@
 {
   "format": 1,
   "project": "PicaPauRecomp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "programs": [
     {
       "target": "PicaPauRecomp",

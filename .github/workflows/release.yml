@@ -7,9 +7,8 @@
 #
 # - Every push / pull request: build and package, keep the zip as a workflow
 #   artifact (for testing).
-# - A tag v<version> (matching title.json): also create a DRAFT GitHub release
-#   with the zip, the toolchain sources and SHA256SUMS. A maintainer reviews
-#   the draft and publishes it by hand.
+# - A tag v<version> (matching title.json): also publish a GitHub release with
+#   the zip, the toolchain sources and SHA256SUMS (body: docs/RELEASE_NOTES.md).
 name: release
 
 on:
@@ -93,11 +92,13 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Draft release
+      - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          draft: true
+          draft: false
+          name: Férias Frustradas do Pica-Pau ${{ github.ref_name }}
+          body_path: docs/RELEASE_NOTES.md
           files: |
             dist/PicaPauRecomp-v*-windows-x64.zip
             dist/PicaPauRecomp-v*-toolchain-sources.zip
