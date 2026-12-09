@@ -35,6 +35,7 @@ static struct {
     int stage_w, stage_h;
     uint32_t grid;      /* ROM/RAM address of the block grid              */
     int cam_x, cam_y;   /* world position of original pixel (0,0)         */
+    int bg_shift;       /* plane B hscroll correction while the window slides */
     unsigned checks, errors;
 } s_plan;
 
@@ -169,6 +170,18 @@ static int plan_stage(const GVDP *v, int width)
     } else start = (stage_px - width) / 2; /* stage narrower than the view */
     s_plan.left = cam - start;
     s_plan.cam_x = cam; s_plan.cam_y = camy;
+
+    /* Parallax at stage edges: while the window is pinned (left != extra/2)
+     * the foreground stays still on screen, so plane B must follow the
+     * window, not the game camera. Live scroll factor k = -hsB/cam (about
+     * 1/24 in stage 1, docs §12); centred frames keep the native hscroll. */
+    {
+        static double k = 1.0 / 24.0;
+        int hsb = (int16_t)((v->vram[hs + 2] << 8) | v->vram[hs + 3]);
+        if (cam >= 64 && hsb <= 0 && -hsb <= cam) k = (double)-hsb / cam;
+        double d = (double)(s_plan.left - extra / 2) * (1.0 - k);
+        s_plan.bg_shift = (int)(d < 0 ? d - 0.5 : d + 0.5);
+    }
     s_plan.wide = 1;
     return 1;
 }
@@ -294,7 +307,14 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
     for (int done = 0; done < width; ) {
         unsigned n = (unsigned)(width - done) > 480u ? 480u : (unsigned)(width - done);
         int x0 = done - s_plan.left;
+        unsigned hsa = ((unsigned)(v->reg[13] & 63u) << 10) + 2u;
+        uint8_t hb0 = v->vram[hsa], hb1 = v->vram[hsa + 1];
+        if (s_plan.bg_shift) {
+            uint16_t w = (uint16_t)(((hb0 << 8) | hb1) - s_plan.bg_shift);
+            v->vram[hsa] = (uint8_t)(w >> 8); v->vram[hsa + 1] = (uint8_t)w;
+        }
         int got = gvdp_capture_scanline_slice(v, line, &row, x0, n, view);
+        v->vram[hsa] = hb0; v->vram[hsa + 1] = hb1;   /* guest VRAM unchanged */
         if (got > 0 && s_nghost) draw_ghosts(&row, line, x0, n);
         if (got <= 0 || !gvdp_compose_captured(&row, idx)) {
             for (unsigned i = 0; i < n; ++i) {
