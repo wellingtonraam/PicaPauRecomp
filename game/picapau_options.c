@@ -12,6 +12,7 @@
  *   particles = 0 | 1
  *   bloom = 0 | 1
  *   contact = 0 | 1
+ *   scenery = 0 | 1
  *
  * Environment variables PICAPAU_HUD / PICAPAU_GHOSTS still override the file
  * (picapau_spec.c), so scripted tests keep working. Presentation only.
@@ -81,6 +82,7 @@ void picapau_options_load(const char *settings_path)
         else if (!strcmp(key, "particles")) picapau_video_set_particles(atoi(val) != 0);
         else if (!strcmp(key, "bloom")) picapau_video_set_bloom(atoi(val) != 0);
         else if (!strcmp(key, "contact")) picapau_video_set_contact(atoi(val) != 0);
+        else if (!strcmp(key, "scenery")) picapau_video_set_scenery_shadows(atoi(val) != 0);
     }
     fclose(f);
 }
@@ -91,13 +93,41 @@ int picapau_options_save(void)
     FILE *f = fopen(s_ini, "wb");
     if (!f) return 0;
     fprintf(f, "# Pica-Pau Recomp: opcoes de apresentacao (editaveis pelo configurador)\n"
-               "[presentation]\nhud = %s\nghosts = %d\nshadows = %d\nsky = %d\nvivid = %d\ndepth = %d\nlight = %d\nparticles = %d\nbloom = %d\ncontact = %d\n",
+               "[presentation]\nhud = %s\nghosts = %d\nshadows = %d\nsky = %d\nvivid = %d\ndepth = %d\nlight = %d\nparticles = %d\nbloom = %d\ncontact = %d\nscenery = %d\n",
             hud_name(picapau_video_hud()), picapau_video_ghosts(), picapau_video_shadows(),
             picapau_video_sky(), picapau_video_vivid(),
             picapau_video_depth(), picapau_video_light(),
-            picapau_video_particles(), picapau_video_bloom(), picapau_video_contact());
+            picapau_video_particles(), picapau_video_bloom(), picapau_video_contact(),
+            picapau_video_scenery_shadows());
     return fclose(f) == 0;
 }
+
+/* In-game menu (Esc): the same options, applied immediately and saved to
+ * picapau.ini when the menu saves. */
+static int g_hud(void) { return picapau_video_hud(); }
+static void s_hud(int v) { picapau_video_set_hud(v); }
+#define BOOL_ROW(name) \
+    static int g_##name(void) { return picapau_video_##name(); } \
+    static void s_##name(int v) { picapau_video_set_##name(v); }
+BOOL_ROW(ghosts) BOOL_ROW(shadows) BOOL_ROW(scenery_shadows) BOOL_ROW(contact)
+BOOL_ROW(sky) BOOL_ROW(vivid) BOOL_ROW(depth) BOOL_ROW(light) BOOL_ROW(particles) BOOL_ROW(bloom)
+static const char *const s_hud_choices[] = { "Original", "Bordas da tela", "Area segura 16:9" };
+#define SEC "Pica-Pau: remaster"
+const GameMenuItem picapau_menu_items[] = {
+    { "picapau.hud", SEC, "HUD", "Posicao do HUD na tela larga.", 1, s_hud_choices, 3, g_hud, s_hud },
+    { "picapau.ghosts", SEC, "Previa de objetos nas margens", "Mostra nas margens inimigos e itens que o jogo ainda nao criou.", 0, NULL, 0, g_ghosts, s_ghosts },
+    { "picapau.shadows", SEC, "Sombras dos sprites", "Sombra projetada dos personagens e objetos (+2,+2, 35%).", 0, NULL, 0, g_shadows, s_shadows },
+    { "picapau.scenery", SEC, "Sombras do cenario", "Arvores, chao e arbustos projetam a mesma sombra sobre o fundo.", 0, NULL, 0, g_scenery_shadows, s_scenery_shadows },
+    { "picapau.contact", SEC, "Sombra de contato no chao", "Sombra oval sob os personagens.", 0, NULL, 0, g_contact, s_contact },
+    { "picapau.sky", SEC, "Ceu em gradiente", "Degrade azul no ceu das fases.", 0, NULL, 0, g_sky, s_sky },
+    { "picapau.vivid", SEC, "Cores mais vivas", "Saturacao +20%, mesmo brilho.", 0, NULL, 0, g_vivid, s_vivid },
+    { "picapau.depth", SEC, "Profundidade no fundo", "Nevoa azulada leve na camada de fundo.", 0, NULL, 0, g_depth, s_depth },
+    { "picapau.light", SEC, "Iluminacao e vinheta", "Luz suave do alto a esquerda e cantos escurecidos.", 0, NULL, 0, g_light, s_light },
+    { "picapau.particles", SEC, "Particulas", "Folhas caindo e brilhos flutuando.", 0, NULL, 0, g_particles, s_particles },
+    { "picapau.bloom", SEC, "Brilho (bloom)", "Halo suave em itens e partes claras dos sprites.", 0, NULL, 0, g_bloom, s_bloom },
+};
+const int picapau_menu_item_count = (int)(sizeof picapau_menu_items / sizeof picapau_menu_items[0]);
+void picapau_options_menu_save(void) { picapau_options_save(); }
 
 #if RECOMP_LAUNCHER
 #include "app_launcher.h"
@@ -109,6 +139,7 @@ static RecompLauncherCModProvider s_base, s_wrap;
 static int s_staged_hud = -1, s_staged_ghosts = -1, s_staged_shadows = -1, s_staged_sky = -1, s_staged_vivid = -1;
 static int s_staged_depth = -1, s_staged_light = -1;
 static int s_staged_particles = -1, s_staged_bloom = -1, s_staged_contact = -1;
+static int s_staged_scenery = -1;
 static char s_err[256];
 
 static int staged_hud(void) { return s_staged_hud >= 0 ? s_staged_hud : picapau_video_hud(); }
@@ -122,16 +153,18 @@ static int staged_particles(void) { return s_staged_particles >= 0 ? s_staged_pa
 static int staged_bloom(void) { return s_staged_bloom >= 0 ? s_staged_bloom : picapau_video_bloom(); }
 static int staged_contact(void) { return s_staged_contact >= 0 ? s_staged_contact : picapau_video_contact(); }
 
+static int staged_scenery(void) { return s_staged_scenery >= 0 ? s_staged_scenery : picapau_video_scenery_shadows(); }
+
 static int base_count(void *ctx) { return s_base.feature_count ? s_base.feature_count(ctx) : 0; }
 static int own(const char *pkg) { return pkg && !strcmp(pkg, PKG); }
 
-static int w_count(void *ctx) { return base_count(ctx) + 10; }
+static int w_count(void *ctx) { return base_count(ctx) + 11; }
 
 static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
 {
     int n = base_count(ctx);
     if (i < n) return s_base.feature_get(ctx, i, out);
-    if (!out || i > n + 9) return 0;
+    if (!out || i > n + 10) return 0;
     memset(out, 0, sizeof *out);
     COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: widescreen");
     COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
@@ -186,6 +219,13 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
              "So muda a imagem (widescreen).");
         out->enabled = staged_contact();
         COPY(out->status, out->enabled ? "Ligada" : "Desligada");
+    } else if (i == n + 10) {
+        COPY(out->id, "scenery"); COPY(out->name, "Sombras do cenario");
+        COPY(out->description, "Arvores, chao e arbustos (camada da frente) projetam a mesma sombra dos "
+             "personagens sobre o fundo: 2 px para baixo e para a direita, 35% mais escura. "
+             "So muda a imagem (widescreen).");
+        out->enabled = staged_scenery();
+        COPY(out->status, out->enabled ? "Ligadas" : "Desligadas");
     } else if (i == n + 2) {
         COPY(out->id, "shadows"); COPY(out->name, "Sombras dos sprites");
         COPY(out->description, "Sombra projetada dos personagens e objetos: 2 px para baixo e para a direita, "
@@ -245,6 +285,7 @@ static int w_enable(void *ctx, const char *pkg, const char *feat, int on)
     if (feat && !strcmp(feat, "particles")) { s_staged_particles = on != 0; return 1; }
     if (feat && !strcmp(feat, "bloom")) { s_staged_bloom = on != 0; return 1; }
     if (feat && !strcmp(feat, "contact")) { s_staged_contact = on != 0; return 1; }
+    if (feat && !strcmp(feat, "scenery")) { s_staged_scenery = on != 0; return 1; }
     return 0;
 }
 
@@ -273,6 +314,8 @@ static int w_commit(void *ctx, const char *image)
     if (s_staged_particles >= 0) picapau_video_set_particles(s_staged_particles);
     if (s_staged_bloom >= 0) picapau_video_set_bloom(s_staged_bloom);
     if (s_staged_contact >= 0) picapau_video_set_contact(s_staged_contact);
+    if (s_staged_scenery >= 0) picapau_video_set_scenery_shadows(s_staged_scenery);
+    s_staged_scenery = -1;
     s_staged_depth = s_staged_light = -1;
     s_staged_particles = s_staged_bloom = s_staged_contact = -1;
     if (!picapau_options_save()) { COPY(s_err, "Nao foi possivel salvar picapau.ini"); ok = 0; }

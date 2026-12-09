@@ -59,6 +59,11 @@ static int s_ghosts_on = 1;
 enum { SHADOW_DX = 2, SHADOW_DY = 2, SHADOW_KEEP = 166 /* 65% of 256 */ };
 static int s_shadows_on = 0;
 static uint8_t s_cast[SHADOW_DY + 1][1024];   /* ring of sprite masks per row */
+/* Scenery shadows: the same +2,+2 / 35% shadow, cast by the front plane
+ * (trees, ground, bushes: plane A) onto the far plane and backdrop. */
+static int s_scenery_on = 0;
+static uint8_t s_scast[SHADOW_DY + 1][1024];  /* ring of plane A masks per row */
+static uint8_t s_srecv[1024];                 /* this row: far plane / backdrop */
 
 /* Remaster look (presentation only, stage frames):
  *  - sky gradient: the frame's sky colour index (dominant index of output
@@ -115,6 +120,8 @@ void picapau_video_set_ghosts(int on) { s_ghosts_on = on != 0; }
 int picapau_video_ghosts(void) { return s_ghosts_on; }
 void picapau_video_set_shadows(int on) { s_shadows_on = on != 0; }
 int picapau_video_shadows(void) { return s_shadows_on; }
+void picapau_video_set_scenery_shadows(int on) { s_scenery_on = on != 0; }
+int picapau_video_scenery_shadows(void) { return s_scenery_on; }
 void picapau_video_set_sky(int on) { s_sky_on = on != 0; }
 int picapau_video_sky(void) { return s_sky_on; }
 void picapau_video_set_vivid(int on) { s_vivid_on = on != 0; }
@@ -547,6 +554,7 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
         plan_stage(cv, width);
         plan_ghosts(width);
         memset(s_cast, 0, sizeof s_cast);
+        memset(s_scast, 0, sizeof s_scast);
         if (s_bloom_on || s_contact_on) fx_prepare(width);
         if (s_plan.wide) particles_prepare(width, (int)s_stats.frames);
         ++s_stats.frames;
@@ -584,6 +592,10 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
         pal[128 + i] = genesis_dac_cram_to_argb(v->cram[i], GENESIS_DAC_HIGHLIGHT);
     }
     if (s_shadows_on) memset(s_cast[line % (SHADOW_DY + 1)], 0, sizeof s_cast[0]);
+    if (s_scenery_on) {
+        memset(s_scast[line % (SHADOW_DY + 1)], 0, sizeof s_scast[0]);
+        memset(s_srecv, 0, sizeof s_srecv);
+    }
     memset(s_hudrow, 0, sizeof s_hudrow);
     for (int done = 0; done < width; ) {
         unsigned n = (unsigned)(width - done) > 480u ? 480u : (unsigned)(width - done);
@@ -610,6 +622,14 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
                     uint8_t sp = row.sprite[i];
                     int hud = ((sp >> 4) & 3u) == 1u && row.high[i];
                     cast[done + (int)i] = row.opaque[i] && !hud && idx[i] == sp;
+                }
+            }
+            if (s_scenery_on) {
+                uint8_t *sc = s_scast[line % (SHADOW_DY + 1)];
+                for (unsigned i = 0; i < n && done + (int)i < 1024; ++i) {
+                    int lay = layer_of(&row, i);
+                    sc[done + (int)i] = lay == 2;
+                    s_srecv[done + (int)i] = lay <= 1;
                 }
             }
             if (line == 0 && done == 0) {   /* pick the sky index (also gives scene brightness) */
@@ -658,6 +678,17 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
         const uint8_t *src = s_cast[(line - SHADOW_DY) % (SHADOW_DY + 1)];
         for (int x = SHADOW_DX; x < width; ++x) {
             if (!src[x - SHADOW_DX] || cur[x]) continue;
+            uint32_t c = out[x];
+            uint32_t r = ((c >> 16) & 255u) * SHADOW_KEEP >> 8;
+            uint32_t g = ((c >> 8) & 255u) * SHADOW_KEEP >> 8;
+            uint32_t b = (c & 255u) * SHADOW_KEEP >> 8;
+            out[x] = (c & 0xFF000000u) | (r << 16) | (g << 8) | b;
+        }
+    }
+    if (s_scenery_on && line >= SHADOW_DY && width <= 1024) {
+        const uint8_t *src = s_scast[(line - SHADOW_DY) % (SHADOW_DY + 1)];
+        for (int x = SHADOW_DX; x < width; ++x) {
+            if (!src[x - SHADOW_DX] || !s_srecv[x]) continue;
             uint32_t c = out[x];
             uint32_t r = ((c >> 16) & 255u) * SHADOW_KEEP >> 8;
             uint32_t g = ((c >> 8) & 255u) * SHADOW_KEEP >> 8;

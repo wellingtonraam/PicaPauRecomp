@@ -36,3 +36,6 @@ void picapau_video_set_bloom(int on);
 int picapau_video_bloom(void);
 void picapau_video_set_contact(int on);
 int picapau_video_contact(void);
+/* Scenery shadows: plane A (trees, ground) casts the sprite shadow onto the far plane. */
+void picapau_video_set_scenery_shadows(int on);
+int picapau_video_scenery_shadows(void);

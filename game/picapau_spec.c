@@ -39,6 +39,8 @@ static void frame_post(uint64_t frame_count)
         if (bl) picapau_video_set_bloom(atoi(bl) != 0);
         const char *ct = getenv("PICAPAU_CONTACT");   /* 1 = contact shadows */
         if (ct) picapau_video_set_contact(atoi(ct) != 0);
+        const char *sc = getenv("PICAPAU_SCENERY");   /* 1 = scenery shadows */
+        if (sc) picapau_video_set_scenery_shadows(atoi(sc) != 0);
     }
     if (every <= 0 || ++n % (unsigned)every) return;
     PicapauVideoStats s; picapau_video_stats(&s);
@@ -64,4 +66,7 @@ const GameSpec g_game_spec = {
     .call_vblank = title_vblank,
     .call_hblank = title_hblank,
     .on_frame_post = frame_post,
+    .menu_items = picapau_menu_items,
+    .menu_item_count = 11,
+    .menu_save = picapau_options_menu_save,
 };
