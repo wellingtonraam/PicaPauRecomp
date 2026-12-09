@@ -1,17 +1,46 @@
+/* GameSpec for Férias Frustradas do Pica-Pau (Tec Toy, 1995), Brazil.
+ * Entry/IRQ addresses: REVERSE_ENGINEERING.md F-005. */
 #include "game_spec.h"
 #include "genesis_runtime.h"
+#include "picapau_video.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static void title_entry(void) { recomp_call_addr(0x00020Au); }
 static void title_vblank(void) { recomp_call_addr(0x00032Eu); }
 static void title_hblank(void) { recomp_call_addr(0x00032Au); }
 
+/* PICAPAU_VIDEO_LOG=N prints widescreen statistics every N frames. */
+static void frame_post(uint64_t frame_count)
+{
+    static int every = -1; static unsigned n; (void)frame_count;
+    if (every < 0) {
+        const char *e = getenv("PICAPAU_VIDEO_LOG"); every = e ? atoi(e) : 0;
+        const char *h = getenv("PICAPAU_HUD"); /* original | edges | safe */
+        if (h) picapau_video_set_hud(!strcmp(h, "original") ? PICAPAU_HUD_ORIGINAL :
+                                     !strcmp(h, "safe") ? PICAPAU_HUD_SAFE : PICAPAU_HUD_EDGES);
+        const char *g = getenv("PICAPAU_GHOSTS"); /* 0 = hide objects beyond the spawn window */
+        if (g) picapau_video_set_ghosts(atoi(g) != 0);
+    }
+    if (every <= 0 || ++n % (unsigned)every) return;
+    PicapauVideoStats s; picapau_video_stats(&s);
+    fprintf(stderr, "[PICAPAU-VIDEO] frames=%llu wide=%llu checks=%llu errors=%llu slice_fail=%llu width=%d\n",
+            (unsigned long long)s.frames, (unsigned long long)s.wide_frames,
+            (unsigned long long)s.checks, (unsigned long long)s.errors,
+            (unsigned long long)s.slice_failures, s.last_width);
+}
+
 const GameSpec g_game_spec = {
     .display_name = "Ferias Frustradas do Pica-Pau",
     .short_name = "PICAPAU",
     .boxart = "boxart.tga",
+    .video = &picapau_video,
+    .video_default = "off",
     .expected_rom_crc32 = 0x7B2E416Du,
     .expected_rom_size = 1048576u,
     .call_entry_point = title_entry,
     .call_vblank = title_vblank,
     .call_hblank = title_hblank,
+    .on_frame_post = frame_post,
 };
