@@ -731,4 +731,68 @@ static int width_for(int dw, int dh, int nw, int nh)
 
 void picapau_video_stats(PicapauVideoStats *out) { if (out) *out = s_stats; }
 
-const GameVideo picapau_video = { configure, enabled, width_for, scanline };
+/* Optional FPS counter (host presentation rate, averaged over ~0.5 s), drawn
+ * as tiny 3x5 pixel glyphs with a dark outline in the top-right corner of
+ * every frame (stage or not). Overlay only: never touches guest state. */
+static int s_fps_on = 0;
+static char s_fps_txt[16];
+void picapau_video_set_fps(int on) { s_fps_on = on != 0; if (!s_fps_on) s_fps_txt[0] = 0; }
+int picapau_video_fps(void) { return s_fps_on; }
+/* From SDL (linked by the runner); declared here to keep SDL headers out. */
+extern unsigned long long SDL_GetPerformanceCounter(void);
+extern unsigned long long SDL_GetPerformanceFrequency(void);
+static void fps_tick(void)
+{
+    static double t0; static int n;
+    double t = (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency();
+    if (t0 <= 0.0 || t < t0) { t0 = t; n = 0; return; }
+    ++n;
+    if (t - t0 >= 0.5) {
+        snprintf(s_fps_txt, sizeof s_fps_txt, "%.1f FPS", (double)n / (t - t0));
+        t0 = t; n = 0;
+    }
+}
+static int fps_glyph_row(char ch, int y)
+{
+    static const unsigned char dig[10][5] = {
+        {7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},{5,5,7,1,1},
+        {7,4,7,1,7},{7,4,7,5,7},{7,1,1,1,1},{7,5,7,5,7},{7,5,7,1,7}};
+    static const unsigned char F[5] = {7,4,6,4,4}, P[5] = {6,5,6,4,4}, S[5] = {7,4,7,1,7};
+    if (y < 0 || y > 4) return 0;
+    if (ch >= '0' && ch <= '9') return dig[ch - '0'][y];
+    if (ch == 'F') return F[y];
+    if (ch == 'P') return P[y];
+    if (ch == 'S') return S[y];
+    if (ch == '.') return y == 4 ? 2 : 0;
+    return 0;
+}
+enum { FPS_Y = 3, FPS_MARGIN = 4 };
+static int fps_on_px(int len, int x, int y)   /* text-local coordinates */
+{
+    if (x < 0 || y < 0 || y > 4 || x >= len * 4) return 0;
+    int c = x / 4, cx = x % 4;
+    if (cx == 3) return 0;
+    return (fps_glyph_row(s_fps_txt[c], y) >> (2 - cx)) & 1;
+}
+static void overlay(const GVDP *v, int line, uint32_t *out, int width)
+{
+    (void)v;
+    if (!s_fps_on) return;
+    if (line == 0) fps_tick();
+    int len = (int)strlen(s_fps_txt);
+    int y = line - FPS_Y;
+    if (!len || y < -1 || y > 5) return;
+    int tw = len * 4 - 1, x0 = width - FPS_MARGIN - tw;
+    if (x0 < 1) return;
+    for (int x = -1; x <= tw; ++x) {
+        uint32_t *px = &out[x0 + x];
+        if (fps_on_px(len, x, y)) { *px = 0xFFFFFFFFu; continue; }
+        int edge = 0;
+        for (int dy = -1; dy <= 1 && !edge; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                if (fps_on_px(len, x + dx, y + dy)) { edge = 1; break; }
+        if (edge) *px = 0xFF101018u;
+    }
+}
+
+const GameVideo picapau_video = { configure, enabled, width_for, scanline, overlay };

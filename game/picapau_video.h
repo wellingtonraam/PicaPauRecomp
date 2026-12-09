@@ -39,3 +39,6 @@ int picapau_video_contact(void);
 /* Scenery shadows: plane A (trees, ground) casts the sprite shadow onto the far plane. */
 void picapau_video_set_scenery_shadows(int on);
 int picapau_video_scenery_shadows(void);
+/* Optional FPS counter in the top-right corner (default off). */
+void picapau_video_set_fps(int on);
+int picapau_video_fps(void);
