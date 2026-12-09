@@ -2,6 +2,8 @@
 
 [English](README.md) · **Português**
 
+<img src="docs/screenshots/cover.png" width="220" align="right" alt="Cover">
+
 Esta é uma versão nativa para Windows do jogo brasileiro de Mega Drive *Férias Frustradas do Pica-Pau*. Ela foi feita por recompilação estática: o código 68000 do cartucho é traduzido para C e compilado para o PC. Roda a 60 fps constantes, em janela de qualquer tamanho ou em tela cheia. Inclui widescreen e um conjunto opcional de visuais "remaster".
 
 **Você precisa da sua própria cópia do cartucho original (ROM).** O jogo não está incluído aqui e nunca estará.
