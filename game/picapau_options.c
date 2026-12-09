@@ -5,6 +5,8 @@
  *   hud = edges | safe | original
  *   ghosts = 1 | 0
  *   shadows = 0 | 1
+ *   sky = 0 | 1
+ *   vivid = 0 | 1
  *
  * Environment variables PICAPAU_HUD / PICAPAU_GHOSTS still override the file
  * (picapau_spec.c), so scripted tests keep working. Presentation only.
@@ -67,6 +69,8 @@ void picapau_options_load(const char *settings_path)
         if (!strcmp(key, "hud")) { int m = hud_index(val); if (m >= 0) picapau_video_set_hud(m); }
         else if (!strcmp(key, "ghosts")) picapau_video_set_ghosts(atoi(val) != 0);
         else if (!strcmp(key, "shadows")) picapau_video_set_shadows(atoi(val) != 0);
+        else if (!strcmp(key, "sky")) picapau_video_set_sky(atoi(val) != 0);
+        else if (!strcmp(key, "vivid")) picapau_video_set_vivid(atoi(val) != 0);
     }
     fclose(f);
 }
@@ -77,8 +81,9 @@ int picapau_options_save(void)
     FILE *f = fopen(s_ini, "wb");
     if (!f) return 0;
     fprintf(f, "# Pica-Pau Recomp: opcoes de apresentacao (editaveis pelo configurador)\n"
-               "[presentation]\nhud = %s\nghosts = %d\nshadows = %d\n",
-            hud_name(picapau_video_hud()), picapau_video_ghosts(), picapau_video_shadows());
+               "[presentation]\nhud = %s\nghosts = %d\nshadows = %d\nsky = %d\nvivid = %d\n",
+            hud_name(picapau_video_hud()), picapau_video_ghosts(), picapau_video_shadows(),
+            picapau_video_sky(), picapau_video_vivid());
     return fclose(f) == 0;
 }
 
@@ -89,23 +94,25 @@ int picapau_options_save(void)
 #define PKG "picapau-presentation"
 
 static RecompLauncherCModProvider s_base, s_wrap;
-static int s_staged_hud = -1, s_staged_ghosts = -1, s_staged_shadows = -1;
+static int s_staged_hud = -1, s_staged_ghosts = -1, s_staged_shadows = -1, s_staged_sky = -1, s_staged_vivid = -1;
 static char s_err[256];
 
 static int staged_hud(void) { return s_staged_hud >= 0 ? s_staged_hud : picapau_video_hud(); }
 static int staged_ghosts(void) { return s_staged_ghosts >= 0 ? s_staged_ghosts : picapau_video_ghosts(); }
 static int staged_shadows(void) { return s_staged_shadows >= 0 ? s_staged_shadows : picapau_video_shadows(); }
+static int staged_sky(void) { return s_staged_sky >= 0 ? s_staged_sky : picapau_video_sky(); }
+static int staged_vivid(void) { return s_staged_vivid >= 0 ? s_staged_vivid : picapau_video_vivid(); }
 
 static int base_count(void *ctx) { return s_base.feature_count ? s_base.feature_count(ctx) : 0; }
 static int own(const char *pkg) { return pkg && !strcmp(pkg, PKG); }
 
-static int w_count(void *ctx) { return base_count(ctx) + 3; }
+static int w_count(void *ctx) { return base_count(ctx) + 5; }
 
 static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
 {
     int n = base_count(ctx);
     if (i < n) return s_base.feature_get(ctx, i, out);
-    if (!out || i > n + 2) return 0;
+    if (!out || i > n + 4) return 0;
     memset(out, 0, sizeof *out);
     COPY(out->package_id, PKG); COPY(out->package_name, "Pica-Pau: widescreen");
     COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
@@ -118,6 +125,18 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
         out->option_count = 1;
         COPY(out->status, staged_hud() == PICAPAU_HUD_SAFE ? "Area segura 16:9" :
              staged_hud() == PICAPAU_HUD_EDGES ? "Bordas da tela" : "Posicao original");
+    } else if (i == n + 3) {
+        COPY(out->id, "sky"); COPY(out->name, "Ceu em gradiente");
+        COPY(out->description, "Troca a cor lisa do ceu das fases por um degrade: azul mais forte no alto "
+             "e claro perto do horizonte. So muda a imagem (widescreen).");
+        out->enabled = staged_sky();
+        COPY(out->status, out->enabled ? "Ligado" : "Desligado");
+    } else if (i == n + 4) {
+        COPY(out->id, "vivid"); COPY(out->name, "Cores mais vivas");
+        COPY(out->description, "Aumenta a saturacao das cores em 20%, mantendo o brilho. "
+             "So muda a imagem (widescreen).");
+        out->enabled = staged_vivid();
+        COPY(out->status, out->enabled ? "Ligado" : "Desligado");
     } else if (i == n + 2) {
         COPY(out->id, "shadows"); COPY(out->name, "Sombras dos sprites");
         COPY(out->description, "Sombra projetada dos personagens e objetos: 2 px para baixo e para a direita, "
@@ -170,6 +189,8 @@ static int w_enable(void *ctx, const char *pkg, const char *feat, int on)
     }
     if (feat && !strcmp(feat, "ghosts")) { s_staged_ghosts = on != 0; return 1; }
     if (feat && !strcmp(feat, "shadows")) { s_staged_shadows = on != 0; return 1; }
+    if (feat && !strcmp(feat, "sky")) { s_staged_sky = on != 0; return 1; }
+    if (feat && !strcmp(feat, "vivid")) { s_staged_vivid = on != 0; return 1; }
     return 0;
 }
 
@@ -190,7 +211,9 @@ static int w_commit(void *ctx, const char *image)
     if (s_staged_hud >= 0) picapau_video_set_hud(s_staged_hud);
     if (s_staged_ghosts >= 0) picapau_video_set_ghosts(s_staged_ghosts);
     if (s_staged_shadows >= 0) picapau_video_set_shadows(s_staged_shadows);
-    s_staged_hud = s_staged_ghosts = s_staged_shadows = -1;
+    if (s_staged_sky >= 0) picapau_video_set_sky(s_staged_sky);
+    if (s_staged_vivid >= 0) picapau_video_set_vivid(s_staged_vivid);
+    s_staged_hud = s_staged_ghosts = s_staged_shadows = s_staged_sky = s_staged_vivid = -1;
     if (!picapau_options_save()) { COPY(s_err, "Nao foi possivel salvar picapau.ini"); ok = 0; }
     return ok;
 }

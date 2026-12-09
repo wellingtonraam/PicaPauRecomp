@@ -57,6 +57,14 @@ static int s_ghosts_on = 1;
 enum { SHADOW_DX = 2, SHADOW_DY = 2, SHADOW_KEEP = 166 /* 65% of 256 */ };
 static int s_shadows_on = 0;
 static uint8_t s_cast[SHADOW_DY + 1][1024];   /* ring of sprite masks per row */
+
+/* Remaster look (presentation only, stage frames):
+ *  - sky gradient: the frame's sky colour index (dominant index of output
+ *    row 0) is replaced by a vertical gradient derived from that colour;
+ *  - vivid colours: luma-preserving saturation boost (x1.2) on every pixel. */
+static int s_sky_on = 0, s_vivid_on = 0;
+static int s_sky_idx = -1;
+static uint32_t s_sky_base;
 static PicapauVideoStats s_stats;
 
 /* HUD placement. The stage HUD is sprites (tiles >= $680, palette 1, high
@@ -75,6 +83,35 @@ void picapau_video_set_ghosts(int on) { s_ghosts_on = on != 0; }
 int picapau_video_ghosts(void) { return s_ghosts_on; }
 void picapau_video_set_shadows(int on) { s_shadows_on = on != 0; }
 int picapau_video_shadows(void) { return s_shadows_on; }
+void picapau_video_set_sky(int on) { s_sky_on = on != 0; }
+int picapau_video_sky(void) { return s_sky_on; }
+void picapau_video_set_vivid(int on) { s_vivid_on = on != 0; }
+int picapau_video_vivid(void) { return s_vivid_on; }
+
+static uint32_t mix_rgb(uint32_t a, uint32_t b, int t /* 0..256 */)
+{
+    uint32_t r = (((a >> 16) & 255u) * (unsigned)(256 - t) + ((b >> 16) & 255u) * (unsigned)t) >> 8;
+    uint32_t g = (((a >> 8) & 255u) * (unsigned)(256 - t) + ((b >> 8) & 255u) * (unsigned)t) >> 8;
+    uint32_t bl = ((a & 255u) * (unsigned)(256 - t) + (b & 255u) * (unsigned)t) >> 8;
+    return 0xFF000000u | (r << 16) | (g << 8) | bl;
+}
+/* Sky colour at output row y: deeper blue at the top, the original colour
+ * a third of the way down, a pale haze near the horizon. */
+static uint32_t sky_color(int y)
+{
+    const uint32_t top = 0xFF2F6FD8u, haze = 0xFFE8F1F6u;
+    if (y < 75) return mix_rgb(top, s_sky_base, y * 256 / 75);
+    if (y > 160) y = 160;
+    return mix_rgb(s_sky_base, haze, (y - 75) * 140 / 85);
+}
+static uint32_t vivid(uint32_t c)
+{
+    int r = (int)((c >> 16) & 255u), g = (int)((c >> 8) & 255u), b = (int)(c & 255u);
+    int l = (r * 77 + g * 150 + b * 29) >> 8;
+    r = l + (r - l) * 6 / 5; g = l + (g - l) * 6 / 5; b = l + (b - l) * 6 / 5;
+    r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+    return (c & 0xFF000000u) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+}
 void picapau_video_set_hud(int mode) { if (mode >= 0 && mode <= 2) s_hud = mode; }
 int picapau_video_hud(void) { return s_hud; }
 
@@ -331,11 +368,22 @@ static void scanline(const GVDP *cv, int line, const uint32_t *native, int nw,
                     cast[done + (int)i] = row.opaque[i] && !hud && idx[i] == sp;
                 }
             }
+            if (s_sky_on && line == 0 && done == 0) {   /* pick the sky index */
+                unsigned hist[256] = {0}, best = 0;
+                for (unsigned i = 0; i < n; ++i) ++hist[idx[i]];
+                for (unsigned k = 1; k < 256; ++k) if (hist[k] > hist[best]) best = k;
+                s_sky_idx = (hist[best] * 2 > n && best < 64) ? (int)best : -1;
+                if (s_sky_idx >= 0) s_sky_base = pal[best];
+            }
+            uint32_t skyc = (s_sky_on && s_sky_idx >= 0) ? sky_color(line) : 0;
             for (unsigned i = 0; i < n; ++i) {
                 uint8_t c = idx[i];
-                out[done + (int)i] = c < GVDP_TOTAL_PALETTE ? pal[c] :
+                uint32_t px = c < GVDP_TOTAL_PALETTE ? pal[c] :
                     c >= GVDP_HOST_PALETTE_BASE ? row.host_palette[c - GVDP_HOST_PALETTE_BASE] :
                     0xFF000000u;
+                if (skyc && c == (uint8_t)s_sky_idx) px = skyc;
+                else if (s_vivid_on) px = vivid(px);
+                out[done + (int)i] = px;
             }
         }
         done += (int)n;

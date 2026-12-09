@@ -19,3 +19,8 @@ int picapau_video_ghosts(void);
 /* Sprite drop shadows: +2,+2 px, 35%, no blur; HUD excluded (default off). */
 void picapau_video_set_shadows(int on);
 int picapau_video_shadows(void);
+/* Remaster look: sky gradient and vivid colours (default off). */
+void picapau_video_set_sky(int on);
+int picapau_video_sky(void);
+void picapau_video_set_vivid(int on);
+int picapau_video_vivid(void);
