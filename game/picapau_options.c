@@ -58,8 +58,8 @@ int picapau_lang_pt(void)
 }
 
 static const struct { const char *en, *pt; } k_pt[] = {
-    { "Pica-Pau: remaster", "Pica-Pau: remaster" },
-    { "Pica-Pau: gameplay", "Pica-Pau: jogabilidade" },
+    { "Woody Woodpecker: remaster", "Pica-Pau: remaster" },
+    { "Woody Woodpecker: gameplay", "Pica-Pau: jogabilidade" },
     { "Presentation", "Apresentação" },
     { "Gameplay", "Jogabilidade" },
     { "On", "Ligado" },
@@ -123,18 +123,18 @@ static const struct { const char *en, *pt; } k_pt[] = {
     { "Shows the real frame rate (half-second average) in the top-right corner on every screen. Presentation only.",
       "Mostra a taxa de quadros real (média de meio segundo) no canto superior direito, em todas as telas. Só visual." },
     { "Larger attack reach", "Alcance de ataque maior" },
-    { "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Pica-Pau's own hit area and the enemies' do not change. Changes gameplay.",
+    { "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Woody Woodpecker's own hit area and the enemies' do not change. Changes gameplay.",
       "Ligado: a bicada acerta tudo numa área de 15x15 px na ponta do bico, então não é mais preciso entrar no inimigo para acertá-lo. Desligado: a bicada original, de 5x5 px. A área em que o Pica-Pau e os inimigos são atingidos não muda. Altera a jogabilidade." },
     { "Peck hit area", "Área da bicada" },
     { "Larger: about 15x15 px. The original peck is 5x5 px.", "Maior: cerca de 15x15 px. A bicada original tem 5x5 px." },
     { "Modern jump", "Pulo moderno" },
-    { "On: Super Mario World style. In the air Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.",
+    { "On: Super Mario World style. In the air Woody Woodpecker moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.",
       "Ligado: estilo Super Mario World. No ar, o Pica-Pau anda enquanto você segura uma direção, para quando você solta e vira quando você inverte, em vez de ser arremessado para a frente; soltar o botão cedo dá um pulo mais baixo. O pulo completo mantém a altura e a distância originais. Desligado: o pulo original. Altera a jogabilidade." },
     { "Jump style", "Estilo do pulo" },
     { "Modern", "Moderno" },
     { "Modern + short hop", "Moderno + pulo curto" },
     { "Hold to attack", "Segurar para atacar" },
-    { "On: holding the attack button keeps Pica-Pau pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.",
+    { "On: holding the attack button keeps Woody Woodpecker pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.",
       "Ligado: segurando o botão de ataque, o Pica-Pau bica sem parar, sem pausa entre as bicadas. Desligado: o original, que fica parado cerca de um terço de segundo entre uma bicada e outra. Altera a jogabilidade." },
     { "Jump on press", "Pular só ao apertar" },
     { "On: holding the jump button after a landing does not jump again; release it and press it for the next jump. Off: the original, which keeps jumping while the button is held. Changes gameplay.",
@@ -275,8 +275,8 @@ static int g_autopeck(void) { return picapau_gameplay_autopeck(); }
 static void s_autopeck(int v) { picapau_gameplay_set_autopeck(v); }
 static int g_jumppress(void) { return picapau_gameplay_jumppress(); }
 static void s_jumppress(int v) { picapau_gameplay_set_jumppress(v); }
-#define SEC "Pica-Pau: remaster"
-#define GSEC "Pica-Pau: gameplay"
+#define SEC "Woody Woodpecker: remaster"
+#define GSEC "Woody Woodpecker: gameplay"
 GameMenuItem picapau_menu_items[] = {
     { "picapau.hud", SEC, "HUD", "HUD position on the wide screen.", 1, s_hud_choices, 3, g_hud, s_hud },
     { "picapau.ghosts", SEC, "Object preview in the margins", "Shows enemies and items the game has not spawned yet in the side margins.", 0, NULL, 0, g_ghosts, s_ghosts },
@@ -290,9 +290,9 @@ GameMenuItem picapau_menu_items[] = {
     { "picapau.particles", SEC, "Particles", "Falling leaves and floating sparkles.", 0, NULL, 0, g_particles, s_particles },
     { "picapau.bloom", SEC, "Bloom", "Soft glow on items and bright sprite parts.", 0, NULL, 0, g_bloom, s_bloom },
     { "picapau.fps", SEC, "FPS counter", "Shows the real frame rate in the top-right corner.", 0, NULL, 0, g_fps, s_fps },
-    { "picapau.reach", GSEC, "Larger attack reach", "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Pica-Pau's own hit area and the enemies' do not change. Changes gameplay.", 0, NULL, 0, g_reach, s_reach },
-    { "picapau.jump", GSEC, "Modern jump", "On: Super Mario World style. In the air Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.", 0, NULL, 0, g_jump, s_jump },
-    { "picapau.autopeck", GSEC, "Hold to attack", "On: holding the attack button keeps Pica-Pau pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.", 0, NULL, 0, g_autopeck, s_autopeck },
+    { "picapau.reach", GSEC, "Larger attack reach", "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Woody Woodpecker's own hit area and the enemies' do not change. Changes gameplay.", 0, NULL, 0, g_reach, s_reach },
+    { "picapau.jump", GSEC, "Modern jump", "On: Super Mario World style. In the air Woody Woodpecker moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.", 0, NULL, 0, g_jump, s_jump },
+    { "picapau.autopeck", GSEC, "Hold to attack", "On: holding the attack button keeps Woody Woodpecker pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.", 0, NULL, 0, g_autopeck, s_autopeck },
     { "picapau.jumppress", GSEC, "Jump on press", "On: holding the jump button after a landing does not jump again; release it and press it for the next jump. Off: the original, which keeps jumping while the button is held. Changes gameplay.", 0, NULL, 0, g_jumppress, s_jumppress },
 };
 const int picapau_menu_item_count = (int)(sizeof picapau_menu_items / sizeof picapau_menu_items[0]);
@@ -374,12 +374,12 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
     memset(out, 0, sizeof *out);
     if (i == n + 14 || i == n + 15) {
         int peck = i == n + 14;
-        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Pica-Pau: gameplay");
+        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Woody Woodpecker: gameplay");
         COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
         COPYT(out->group, "Gameplay");
         if (peck) {
             COPY(out->id, "autopeck"); COPYT(out->name, "Hold to attack");
-            COPYT(out->description, "On: holding the attack button keeps Pica-Pau pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.");
+            COPYT(out->description, "On: holding the attack button keeps Woody Woodpecker pecking with no pause between pecks. Off: the original, which stands still for about a third of a second between pecks. Changes gameplay.");
             out->enabled = staged_autopeck();
         } else {
             COPY(out->id, "jumppress"); COPYT(out->name, "Jump on press");
@@ -391,11 +391,11 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
         return 1;
     }
     if (i == n + 13) {
-        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Pica-Pau: gameplay");
+        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Woody Woodpecker: gameplay");
         COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
         COPYT(out->group, "Gameplay");
         COPY(out->id, "jump"); COPYT(out->name, "Modern jump");
-        COPYT(out->description, "On: Super Mario World style. In the air Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.");
+        COPYT(out->description, "On: Super Mario World style. In the air Woody Woodpecker moves while you hold a direction, stops when you let go and turns when you reverse, instead of being flung forward; releasing the button early gives a lower jump. A full jump keeps the original height and distance. Off: the original jump. Changes gameplay.");
         int j = staged_jump();
         out->enabled = j != PICAPAU_JUMP_ORIGINAL;
         out->option_count = 0;
@@ -405,11 +405,11 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
     }
     if (i == n + 12) {
         /* Gameplay: a separate package, because it changes game logic. */
-        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Pica-Pau: gameplay");
+        COPY(out->package_id, PKG_GAMEPLAY); COPYT(out->package_name, "Woody Woodpecker: gameplay");
         COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
         COPYT(out->group, "Gameplay");
         COPY(out->id, "reach"); COPYT(out->name, "Larger attack reach");
-        COPYT(out->description, "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Pica-Pau's own hit area and the enemies' do not change. Changes gameplay.");
+        COPYT(out->description, "On: the peck hits anything in a 15x15 px area at the beak, so you no longer have to walk into enemies to hit them. Off: the original 5x5 px peck. Woody Woodpecker's own hit area and the enemies' do not change. Changes gameplay.");
         int r = staged_reach();
         out->enabled = r != PICAPAU_REACH_ORIGINAL;
         out->option_count = 0;   /* one size: on = Larger */
@@ -417,7 +417,7 @@ static int w_get(void *ctx, int i, RecompLauncherCModFeature *out)
         out->quick = 1;
         return 1;
     }
-    COPY(out->package_id, PKG); COPYT(out->package_name, "Pica-Pau: remaster");
+    COPY(out->package_id, PKG); COPYT(out->package_name, "Woody Woodpecker: remaster");
     COPY(out->package_version, "1"); COPY(out->author, "PicaPauRecomp");
     COPYT(out->group, "Presentation");
     if (i == n) {

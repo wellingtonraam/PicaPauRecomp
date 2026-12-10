@@ -1,9 +1,12 @@
-The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*, now with optional gameplay improvements.
+The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pica-Pau*, starring Woody Woodpecker, now with optional gameplay improvements.
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
 ### What's new in 1.1.2
-- **Remaster after a checkpoint:** after dying and coming back at a checkpoint, widescreen and the remaster effects kept switching off until the next stage. They now stay on.
+- **Remaster after a checkpoint:** after dying and coming back at a checkpoint, widescreen and the remaster effects kept switching off until the next stage. They now stay on, at any checkpoint.
+- **English names:** the English text now calls the hero Woody Woodpecker (the options are under **Woody Woodpecker: remaster** and **Woody Woodpecker: gameplay**). The Portuguese text keeps Pica-Pau.
+- **Program details:** the .exe now carries the Windows version record (product name, version, description) shown under Properties > Details.
+- **Remaster in the vertical stage:** the stage that scrolls up and down was always shown in the original 4:3 picture. It now gets widescreen and the effects too.
 - **Object preview in the margins:** items and some other objects were drawn as coloured noise in the side margins. They are no longer previewed; enemies such as the dog still are.
 
 ### New in 1.1.1
@@ -11,10 +14,10 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 - **Text fixes:** headings with accents (VÍDEO, ÁUDIO) no longer show "??"; the "Configurações" button is no longer cut off; the ROM line, the 3/6-button pad choice and the Widescreen, diagnostics and audio features are now translated too.
 
 ### New in 1.1.0
-**Gameplay improvements.** Each one is an option and all of them are **off by default**. Turn them on in the launcher under **Mods → Pica-Pau: gameplay**, or press **Esc** during the game.
-- **Larger attack reach:** the peck hits a 15×15 px area at the beak instead of a 5×5 px spot, so you no longer have to walk into enemies to hit them. Pica-Pau's own hit area and the enemies' areas do not change.
-- **Modern jump:** air control like Super Mario World. In the air, Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse. There is no more slingshot launch, and a short press gives a short hop. A full jump keeps the original height and distance.
-- **Hold to attack:** keep the attack button held and Pica-Pau keeps pecking, with no pause between pecks.
+**Gameplay improvements.** Each one is an option and all of them are **off by default**. Turn them on in the launcher under **Mods → Woody Woodpecker: gameplay**, or press **Esc** during the game.
+- **Larger attack reach:** the peck hits a 15×15 px area at the beak instead of a 5×5 px spot, so you no longer have to walk into enemies to hit them. Woody Woodpecker's own hit area and the enemies' areas do not change.
+- **Modern jump:** air control like Super Mario World. In the air, Woody Woodpecker moves while you hold a direction, stops when you let go and turns when you reverse. There is no more slingshot launch, and a short press gives a short hop. A full jump keeps the original height and distance.
+- **Hold to attack:** keep the attack button held and Woody Woodpecker keeps pecking, with no pause between pecks.
 - **Jump on press:** holding the jump button no longer makes him jump again on landing. Release the button and press it again to jump.
 
 **Also new**

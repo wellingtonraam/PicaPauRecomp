@@ -427,7 +427,7 @@ class SetupForm : Form
     {
         using (var d = new OpenFileDialog())
         {
-            d.Title = L.T("Select the Pica-Pau ROM", "Selecione a ROM do Pica-Pau");
+            d.Title = L.T("Select the Woody Woodpecker ROM", "Selecione a ROM do Pica-Pau");
             d.Filter = L.T("Mega Drive ROM", "ROM de Mega Drive") + " (*.md;*.bin;*.gen)|*.md;*.bin;*.gen|" + L.T("All files", "Todos os arquivos") + " (*.*)|*.*";
             if (d.ShowDialog(this) != DialogResult.OK) return;
             UseRom(d.FileName);

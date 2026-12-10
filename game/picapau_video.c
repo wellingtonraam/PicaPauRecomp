@@ -264,29 +264,37 @@ static int plan_stage(const GVDP *v, int width)
 
     /* Validate: the RAM map must equal the live plane A in the original view. */
     unsigned hs = (unsigned)(v->reg[13] & 63u) << 10;
-    int cam = -(int16_t)((v->vram[hs] << 8) | v->vram[hs + 1]);
-    int camy = (int16_t)v->vsram[0];
-    /* After a respawn at a checkpoint the game scrolls plane A from the
-     * checkpoint's 512 px block (scroll = camera - 2560 in stage 1), so the
-     * scroll only agrees with the RAM camera modulo the 512 px plane width.
-     * That shows the same picture; the camera comes from RAM and the plane
-     * check below still proves the alignment. */
-    if (((cam - (int)rd16(CAM_X)) & 0x1FF) != 0) return 0;
-    cam = (int)rd16(CAM_X);
+    /* The world position comes from the game's camera in RAM; the plane is
+     * read where the VDP scroll registers point. They differ after a respawn
+     * at a checkpoint: the game then scrolls plane A from the checkpoint's
+     * block (scroll = camera - 2560 at the stage 1 checkpoint), so the two
+     * agree only modulo the plane size. The check below compares the RAM
+     * map at the camera with the plane at the scroll, so any such offset is
+     * accepted exactly when the picture on screen is the stage at the camera.
+     * Vertically the same holds: in the stage at $045E72 the RAM camera Y is
+     * 256 or 0 while the scroll is 0 or 768 (the plane is 256 px high). */
+    int sx = -(int16_t)((v->vram[hs] << 8) | v->vram[hs + 1]);
+    int sy = (int16_t)v->vsram[0];
+    int cam = (int16_t)rd16(CAM_X), camy = (int16_t)rd16(CAM_Y);
+    if (((sx - cam) & 7) || ((sy - camy) & 7)) return 0;   /* same pixel phase */
     unsigned base_a = (unsigned)(v->reg[2] & 0x38u) << 10;
     for (int ty = 2; ty < 26; ty += 3) {
         for (int tx = 1; tx < 39; tx += 2) {
             int wx = cam + tx * 8, wy = camy + ty * 8;
+            int vx = sx + tx * 8, vy = sy + ty * 8;
             uint16_t want;
             ++s_plan.checks;
             if (!stage_entry(wx, wy, &want)) { ++s_plan.errors; continue; }
-            unsigned cell = (((unsigned)wy >> 3) & 31u) * 64u + (((unsigned)wx >> 3) & 63u);
+            unsigned cell = (((unsigned)vy >> 3) & 31u) * 64u + (((unsigned)vx >> 3) & 63u);
             unsigned a = (base_a + cell * 2u) & 0xFFFFu;
             uint16_t have = (uint16_t)((v->vram[a] << 8) | v->vram[a + 1]);
             if (have != want) ++s_plan.errors;
         }
     }
-    if (s_plan.errors) return 0;
+    /* A few cells may differ where the game draws into plane A itself (a
+     * gate near the end of stage 2 covers about a quarter of the samples).
+     * Other screens (menus, transitions, game over) fail nearly every cell. */
+    if (s_plan.errors * 3u > s_plan.checks) return 0;
 
     /* Center the original view; at stage edges slide the presentation window
      * so it never shows outside the stage. The game camera is untouched. */
