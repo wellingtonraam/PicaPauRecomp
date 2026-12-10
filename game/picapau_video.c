@@ -266,7 +266,13 @@ static int plan_stage(const GVDP *v, int width)
     unsigned hs = (unsigned)(v->reg[13] & 63u) << 10;
     int cam = -(int16_t)((v->vram[hs] << 8) | v->vram[hs + 1]);
     int camy = (int16_t)v->vsram[0];
-    if ((cam & 0xFFFF) != (int)rd16(CAM_X)) return 0;
+    /* After a respawn at a checkpoint the game scrolls plane A from the
+     * checkpoint's 512 px block (scroll = camera - 2560 in stage 1), so the
+     * scroll only agrees with the RAM camera modulo the 512 px plane width.
+     * That shows the same picture; the camera comes from RAM and the plane
+     * check below still proves the alignment. */
+    if (((cam - (int)rd16(CAM_X)) & 0x1FF) != 0) return 0;
+    cam = (int)rd16(CAM_X);
     unsigned base_a = (unsigned)(v->reg[2] & 0x38u) << 10;
     for (int ty = 2; ty < 26; ty += 3) {
         for (int tx = 1; tx < 39; tx += 2) {
@@ -331,6 +337,12 @@ static void plan_ghosts(int width)
         uint32_t type = rd32(a + 4);
         if (type < 0x200u || type >= 0x100000u) continue;
         if (rd16(type) & 0x40u) continue;   /* non-sprite path at $003B90 */
+        /* Types with flag $0200 (items, the tree-hole objects and others)
+         * keep their art in another form, not as plain tiles at the frame's
+         * tile pointer: drawn from there they came out as coloured noise.
+         * Checked by decoding every type of stage 1: only types without
+         * $0200 (the dog, the spikes) give a real picture. */
+        if (rd16(type) & 0x200u) continue;
         uint32_t anims = rd32(type + 2);
         if (anims < 0x200u || anims >= 0x100000u) continue;
         uint32_t anim = rd32(anims);

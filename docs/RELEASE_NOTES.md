@@ -2,7 +2,11 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.1
+### What's new in 1.1.2
+- **Remaster after a checkpoint:** after dying and coming back at a checkpoint, widescreen and the remaster effects kept switching off until the next stage. They now stay on.
+- **Object preview in the margins:** items and some other objects were drawn as coloured noise in the side margins. They are no longer previewed; enemies such as the dog still are.
+
+### New in 1.1.1
 - **Language choice:** a new **Idioma / Language** box at the bottom of the launcher switches between Auto (follows Windows), Português and English, right away. The choice is saved.
 - **Text fixes:** headings with accents (VÍDEO, ÁUDIO) no longer show "??"; the "Configurações" button is no longer cut off; the ROM line, the 3/6-button pad choice and the Widescreen, diagnostics and audio features are now translated too.
 
