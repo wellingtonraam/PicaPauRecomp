@@ -1,0 +1,556 @@
+Launcher: Brazilian Portuguese strings and an "Idioma / Language" box
+(Auto = follow Windows, Portuguese, English) in the dashboard footer.
+Mod feature texts from the engine are translated too; letter-spaced
+headings draw whole UTF-8 characters (VÍDEO, ÁUDIO).
+Applied to recomp-ui ff93c64 by tools/dist/apply_patches.py.
+
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index f9cd54f..54fb89b 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -1944,9 +1944,16 @@ void eyebrow_tracked(const char* s) {
+     // letter-spaced text
+     float x = p.x + px(10.0f);
+     ImU32 c = imcol(th.accent2);
+-    char buf[2] = {0,0};
+-    for (const char* q = s; *q; ++q) {
+-        buf[0] = *q;
++    // One whole UTF-8 character at a time: splitting a multi-byte letter
++    // (the Í of VÍDEO) into its bytes drew each as "?".
++    char buf[5] = {0,0,0,0,0};
++    for (const char* q = s; *q; ) {
++        const unsigned char lead = (unsigned char)*q;
++        int n = lead < 0x80 ? 1 : (lead >> 5) == 6 ? 2 : (lead >> 4) == 14 ? 3 : (lead >> 3) == 30 ? 4 : 1;
++        int k = 0;
++        while (k < n && q[k]) { buf[k] = q[k]; ++k; }
++        buf[k] = 0;
++        q += k;
+         dl->AddText(ImVec2(x, p.y), c, buf);
+         x += ImGui::CalcTextSize(buf).x + px(2.2f);
+     }
+@@ -3375,6 +3382,7 @@ void draw_game_panel(LauncherModel* m, const LauncherTheme& th, bool fill_h = fa
+         const bool verified = launcher_model_rom_verified(m);
+         char line[64];
+         launcher_model_rom_headline(m, line, sizeof(line));
++        snprintf(line, sizeof(line), "%s", ui_text(line));
+         float w = ImGui::GetTextLineHeight() + px(6) + ImGui::CalcTextSize(line).x;
+         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (availw - w) * 0.5f);
+         state_mark(verified, th);
+@@ -14225,7 +14233,7 @@ static void draw_linkified_mod_author(
+     if (!author_text || !author_text[0]) return;
+     const std::string author(author_text);
+     size_t cursor = 0;
+-    ImGui::TextColored(col(th.text_muted), "by: ");
++    ImGui::TextColored(col(th.text_muted), "%s", ui_text("by: "));
+     ImGui::SameLine(0, 0);
+     while (cursor < author.size()) {
+         size_t next = std::string::npos;
+@@ -16049,6 +16057,27 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
+         if (ImGui::Checkbox(ui_text("Skip launcher on boot"), &skip))
+             launcher_model_request_skip_toggle(m);
+         }
++        {   // Language: always labelled in both languages so it can be found.
++            static const char* const kCodes[] = {"auto", "pt-BR", "en"};
++            const char* labels[] = {ui_text("Auto (Windows)"), "Português", "English"};
++            const char* cur = launcher_i18n_choice();
++            int sel = 0;
++            for (int i = 0; i < 3; ++i) if (std::strcmp(cur, kCodes[i]) == 0) sel = i;
++            ImGui::SameLine(0, px(24.0f));
++            ImGui::AlignTextToFramePadding();
++            ImGui::TextUnformatted("Idioma / Language");
++            ImGui::SameLine(0, px(8.0f));
++            ImGui::SetNextItemWidth(px(230.0f));
++            if (ImGui::BeginCombo("##ui_language", labels[sel])) {
++                for (int i = 0; i < 3; ++i) {
++                    if (ImGui::Selectable(labels[i], i == sel) && i != sel) {
++                        launcher_i18n_set_choice(kCodes[i]);
++                        launcher_i18n_notify_change();
++                    }
++                }
++                ImGui::EndCombo();
++            }
++        }
+         if (launcher_model_record_replay_available(m)) {
+             ImGui::SameLine(0, px(18.0f));
+             bool rec = m->s.record_replay != 0;
+@@ -17619,7 +17648,10 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+                               (launcher_model_custom_content_available(m) ? 1 : 0) +
+                               (m->has_assist_tools ? 1 : 0) +
+                               ((m->credits_text && m->credits_text[0]) ? 1 : 0);
+-            const float w = px(110.0f);
++            const float pad = ImGui::GetStyle().FramePadding.x * 2.0f + px(12.0f);
++            const float w = std::max({px(110.0f),
++                ImGui::CalcTextSize(ui_text("Settings")).x + pad,
++                ImGui::CalcTextSize(ui_text("Mods")).x + pad});
+             const float content_w = px(155.0f);
+             const float total = w * count + gap * (count - 1) +
+                 (launcher_model_custom_content_available(m) ? content_w - w : 0);
+diff --git a/src/common/launcher_i18n.cpp b/src/common/launcher_i18n.cpp
+index 2ce8154..231f11f 100644
+--- a/src/common/launcher_i18n.cpp
++++ b/src/common/launcher_i18n.cpp
+@@ -1,9 +1,13 @@
+ #include "launcher_i18n.h"
+ 
++#include <cstdlib>
+ #include <cstring>
++#ifdef _WIN32
++#include <windows.h>
++#endif
+ 
+ #ifndef RECOMP_UI_LANGUAGE
+-#define RECOMP_UI_LANGUAGE "en"
++#define RECOMP_UI_LANGUAGE ""   /* empty = follow the system language */
+ #endif
+ 
+ struct LauncherI18nEntry {
+@@ -214,6 +218,274 @@ static const LauncherI18nEntry kItalian[] = {
+     {"No patch selected", "Nessuna patch selezionata"},
+ };
+ 
++static const LauncherI18nEntry kPortuguese[] = {
++    {"Settings", "Configurações"},
++    {"Mods", "Mods"},
++    {"Assist Tools", "Ferramentas"},
++    {"Credits", "Créditos"},
++    {"< Back", "< Voltar"},
++    {"Set player name", "Definir nome do jogador"},
++    {"Install", "Instalar"},
++    {"Install Mod Package", "Instalar pacote de mod"},
++    {"Package installed. Changes apply when you press PLAY.",
++     "Pacote instalado. As mudanças valem quando você apertar JOGAR."},
++    {"Disable all", "Desativar tudo"},
++    {"Disable every installed mod feature", "Desativa todas as funções de mod instaladas"},
++    {"Search features, groups, packages...", "Buscar funções, grupos, pacotes..."},
++    {"General", "Geral"},
++    {"No matching features.", "Nenhuma função encontrada."},
++    {"No mod features installed.", "Nenhuma função de mod instalada."},
++    {"Disable", "Desativar"},
++    {"Enable", "Ativar"},
++    {"From", "De"},
++    {"Source: ", "Origem: "},
++    {"Project page", "Página do projeto"},
++    {"3D camera controls", "Controles da câmera 3D"},
++    {"This mod adds live camera input. Review the current right-stick and keyboard bindings before playing.",
++     "Este mod adiciona controle de câmera em tempo real. Confira os comandos do analógico direito e do teclado antes de jogar."},
++    {"Enable this feature to expose its camera bindings on the Controller page.",
++     "Ative esta função para mostrar os comandos da câmera na página Controle."},
++    {"Review Camera Bindings", "Conferir comandos da câmera"},
++    {"Files", "Arquivos"},
++    {"(optional)", "(opcional)"},
++    {"Not selected", "Não selecionado"},
++    {"Change folder", "Trocar pasta"},
++    {"Change file", "Trocar arquivo"},
++    {"Select folder", "Selecionar pasta"},
++    {"Select file", "Selecionar arquivo"},
++    {"Configuration", "Configuração"},
++    {"Install or select a feature to configure it.",
++     "Instale ou selecione uma função para configurá-la."},
++    {"Skip launcher on boot", "Pular o launcher ao iniciar"},
++    {"Record replay", "Gravar replay"},
++    {"Record this session's inputs to a replay file.",
++     "Grava os comandos desta sessão num arquivo de replay."},
++    {"Restore Defaults", "Restaurar padrões"},
++    {"Host Lobby", "Criar sala"},
++    {"Network Settings", "Configurações de rede"},
++    {"Refresh", "Atualizar"},
++    {"Join Direct", "Conexão direta"},
++    {"Automatch", "Partida rápida"},
++    {"Queued", "Na fila"},
++    {"Actions##np_footer", "Ações##np_footer"},
++    {"Browse For", "Procurar"},
++    {"Browse", "Procurar"},
++    {"New", "Nova"},
++    {"Configure", "Configurar"},
++    {"Enabled", "Ativado"},
++    {"connected", "conectado"},
++    {"not assigned", "não atribuído"},
++    {"PLAY", "JOGAR"},
++    {"Disc", "Disco"},
++    {"ROM", "ROM"},
++    {"Memory Card", "Memory card"},
++    {"Serial", "Serial"},
++    {"Region", "Região"},
++    {"ISO header", "Cabeçalho ISO"},
++    {"File", "Arquivo"},
++    {"Tracks", "Faixas"},
++    {"OK", "OK"},
++    {"Mismatch", "Não confere"},
++    {"Disc Selection", "Seleção de disco"},
++    {"No disc selected", "Nenhum disco selecionado"},
++    {"Disc verified", "Disco verificado"},
++    {"Disc verified (warnings)", "Disco verificado (avisos)"},
++    {"Disc verification failed", "Falha na verificação do disco"},
++    {"Disc not recognized", "Disco não reconhecido"},
++    {"Copy details", "Copiar detalhes"},
++    {"Copy this file's checksums and the required ROM", "Copia os checksums deste arquivo e a ROM exigida"},
++    {"Skip (Play Unpatched)", "Pular (jogar sem patch)"},
++    {"Patch ROM", "Aplicar patch na ROM"},
++    {"Insert...", "Inserir..."},
++    {"Browse save...", "Procurar save..."},
++    {"None", "Nenhum"},
++    {"Keyboard + Mouse", "Teclado + mouse"},
++    {"Keyboard", "Teclado"},
++    {"Controller", "Controle"},
++    {"(disconnected)", "(desconectado)"},
++    {"(no gamepad connected)", "(nenhum controle conectado)"},
++    {"PLAYER", "JOGADOR"},
++    {"Player", "Jogador"},
++    {"Card", "Cartão"},
++    {"Type", "Tipo"},
++    {"Input", "Entrada"},
++    {"NETPLAY", "NETPLAY"},
++    {"CONTROLLER", "CONTROLE"},
++    {"CONTROLLER - PLAYER", "CONTROLE - JOGADOR"},
++    {"Input source", "Fonte de entrada"},
++    {"Rename Gamepad", "Renomear controle"},
++    {"Delete Gamepad", "Excluir controle"},
++    {"Display name for this gamepad:", "Nome exibido para este controle:"},
++    {"Cancel", "Cancelar"},
++    {"Deadzone", "Zona morta"},
++    {"DISPLAY", "VÍDEO"},
++    {"AUDIO", "ÁUDIO"},
++    {"HOTKEYS", "ATALHOS"},
++    {"SYSTEM", "SISTEMA"},
++    {"INPUT", "ENTRADA"},
++    {"ONLINE", "ONLINE"},
++    {"CREDITS", "CRÉDITOS"},
++    {"ASSIST TOOLS / CHEATS", "FERRAMENTAS / TRAPAÇAS"},
++    {"MOUSE", "MOUSE"},
++    {"SAVES", "SAVES"},
++    {"LOCALIZATION", "IDIOMA"},
++    {"SOLAR SENSOR", "SENSOR SOLAR"},
++    {"ROM PATCH", "PATCH DA ROM"},
++    {"Window scale", "Escala da janela"},
++    {"Window size", "Tamanho da janela"},
++    {"Window scale applies to windowed mode only.", "A escala da janela só vale no modo janela."},
++    {"Fullscreen", "Tela cheia"},
++    {"Screen layout", "Layout da tela"},
++    {"Integer scaling", "Escala inteira"},
++    {"Scaling filter", "Filtro de escala"},
++    {"Linear filtering", "Filtro linear"},
++    {"Texture filtering", "Filtro de texturas"},
++    {"Affine background smoothing", "Suavização de fundos afins"},
++    {"Shader", "Shader"},
++    {"Custom", "Personalizado"},
++    {"Folder", "Pasta"},
++    {"Renderer", "Renderizador"},
++    {"Supersampling", "Supersampling"},
++    {"Internal resolution", "Resolução interna"},
++    {"Native", "Nativa"},
++    {"Match display", "Igual à tela"},
++    {"Antialiasing", "Antialiasing"},
++    {"FMV filtering", "Filtro de FMV"},
++    {"Nearest", "Vizinho mais próximo"},
++    {"Bilinear", "Bilinear"},
++    {"Sharp", "Nítido"},
++    {"Bicubic", "Bicúbico"},
++    {"Perspective textures", "Texturas em perspectiva"},
++    {"Screen model", "Modelo de tela"},
++    {"Frame interpolation", "Interpolação de quadros"},
++    {"Presentation target", "Alvo de apresentação"},
++    {"VSync", "VSync"},
++    {"Skip FMVs", "Pular FMVs"},
++    {"Rewind", "Voltar no tempo"},
++    {"Rewind buffer", "Memória do voltar no tempo"},
++    {"Rewind interval", "Intervalo do voltar no tempo"},
++    {"HD texture pack", "Pacote de texturas HD"},
++    {"HD textures", "Texturas HD"},
++    {"Sample rate", "Taxa de amostragem"},
++    {"Volume", "Volume"},
++    {"Output device", "Dispositivo de saída"},
++    {"Language", "Idioma"},
++    {"(system default)", "(padrão do sistema)"},
++    {"High-quality SPU", "SPU de alta qualidade"},
++    {"Enable MSU-1 music", "Ativar música MSU-1"},
++    {"BIOS", "BIOS"},
++    {"Retail GBA BIOS required", "Exige a BIOS original do GBA"},
++    {"Use OpenBIOS", "Usar OpenBIOS"},
++    {"Clear", "Limpar"},
++    {"Edit", "Editar"},
++    {"Edit##cc", "Editar##cc"},
++    {"Save", "Salvar"},
++    {"Save##cc", "Salvar##cc"},
++    {"Browse...", "Procurar..."},
++    {"Cancel##cc", "Cancelar##cc"},
++    {"Optimize FMV Playback", "Otimizar reprodução de FMV"},
++    {"Features", "Funções"},
++    {"Installed packages", "Pacotes instalados"},
++    {"Player name", "Nome do jogador"},
++    {"console default", "padrão do console"},
++    {"Off", "Desligado"},
++    {"On", "Ligado"},
++    {"Borderless", "Sem bordas"},
++    {"Exclusive", "Exclusiva"},
++    {"Default", "Padrão"},
++    {"Adaptive", "Adaptativo"},
++    {"Display refresh", "Taxa da tela"},
++    {"Software", "Software"},
++    {"OpenGL", "OpenGL"},
++    {"Reset", "Reiniciar"},
++    {"Pause", "Pausar"},
++    {"Pause (dimmed)", "Pausar (escurecido)"},
++    {"Fast-forward", "Acelerar"},
++    {"Window bigger", "Janela maior"},
++    {"Window smaller", "Janela menor"},
++    {"Volume up", "Aumentar volume"},
++    {"Volume down", "Diminuir volume"},
++    {"FPS readout", "Mostrar FPS"},
++    {"Toggle renderer", "Alternar renderizador"},
++    {"Save states menu", "Menu de save states"},
++    {"Open launcher", "Abrir launcher"},
++    {"RESUME", "CONTINUAR"},
++    {"Launching...", "Iniciando..."},
++    {"QUIT GAME", "SAIR DO JOGO"},
++    {"(unbound)", "(sem tecla)"},
++    {"[ press... ]", "[ aperte... ]"},
++    {"Enable Assist Tools / Cheats", "Ativar ferramentas / trapaças"},
++    {"FAST-FORWARD SPEED", "VELOCIDADE DE ACELERAÇÃO"},
++    {"Enable ROM patch", "Ativar patch da ROM"},
++    {"No patch selected", "Nenhum patch selecionado"},
++    /* ROM line and pad types */
++    {"ROM verified", "ROM verificada"},
++    {"ROM not verified", "ROM não verificada"},
++    {"ROM not recognized", "ROM não reconhecida"},
++    {"No ROM loaded", "Nenhuma ROM carregada"},
++    {"Wrong ROM", "ROM errada"},
++    {"ROM unreadable", "ROM ilegível"},
++    {"Archive, not a ROM", "Arquivo compactado, não uma ROM"},
++    {"3-Button", "3 botões"},
++    {"6-Button", "6 botões"},
++    {"by: ", "por: "},
++    /* Engine features on the Mods page */
++    {"Presentation", "Apresentação"},
++    {"Diagnostics", "Diagnóstico"},
++    {"Input", "Controles"},
++    {"Audio", "Áudio"},
++    {"GenesisRecomp contributors", "colaboradores do GenesisRecomp"},
++    {"Use the custom scene renderer. Adaptive follows the entire window without a 32:9 cap. Disabled restores native rendering.",
++     "Usa o renderizador de cena próprio. Adaptável acompanha a janela inteira, sem limite de 32:9. Desligado volta à imagem original."},
++    {"Custom scene renderer with expanded scenery, objects and screen-anchored HUD.",
++     "Renderizador de cena próprio, com mais cenário, objetos e HUD preso à tela."},
++    {"Aspect ratio", "Proporção"},
++    {"Fixed 16:9, 21:9, 32:9, or Adaptive to fit the window. Pixels are not stretched.",
++     "16:9, 21:9 ou 32:9 fixos, ou Adaptável para caber na janela. Os pixels não são esticados."},
++    {"Adaptive (fit window)", "Adaptável (cabe na janela)"},
++    {"Enabled", "Ativado"},
++    {"Disabled", "Desativado"},
++    {"Disabled (native renderer)", "Desativado (renderizador original)"},
++    {"Recording on next launch", "Grava na próxima vez que o jogo abrir"},
++    {"Replayable feedback", "Relatório com replay"},
++    {"Playtest Diagnostics", "Diagnóstico de testes"},
++    {"Default on. Records controller inputs, settings, mods and state checks for offline reproduction. Zip the game's feedback replay and all sidecars from logs after a problem.",
++     "Ligado por padrão. Grava os comandos do controle, as configurações, os mods e verificações de estado para reproduzir um problema depois. Se algo der errado, compacte o replay de feedback do jogo e os arquivos que o acompanham, na pasta logs."},
++    {"Automatically record replayable bug reports in logs. Attach the replay and its sidecars when reporting a problem.",
++     "Grava automaticamente relatórios de erro com replay na pasta logs. Anexe o replay e os arquivos que o acompanham ao relatar um problema."},
++    {"High refresh rate", "Taxa de atualização alta"},
++    {"Presentation rate", "Taxa de exibição"},
++    {"Off (original rate)", "Desligado (taxa original)"},
++    {"Display refresh rate", "Taxa do monitor"},
++    {"Smooth camera and actors at 120 Hz, 144 Hz or the display refresh. Original simulation and audio rate; one tick of visual latency. Unsupported scenes repeat their completed image.",
++     "Câmera e personagens suaves a 120 Hz, 144 Hz ou na taxa do monitor. A simulação e o áudio seguem na taxa original, com um quadro de atraso visual. Cenas sem suporte repetem a imagem já pronta."},
++    {"Interpolate camera and actors between original game ticks. Adds one tick of visual latency; game and audio speed stay unchanged.",
++     "Interpola a câmera e os personagens entre os quadros originais do jogo. Acrescenta um quadro de atraso visual; a velocidade do jogo e do áudio não muda."},
++    {"Unfiltered audio", "Áudio sem filtro"},
++    {"Native sound output options.", "Opções da saída de som original."},
++    {"Bypass native hardware low-pass filters. A separate enhanced FM path retains its own sound.",
++     "Ignora os filtros passa-baixa do hardware original. O caminho de FM aprimorado mantém o próprio som."},
++    {"Controller Shortcuts", "Atalhos do controle"},
++    {"Controller State Shortcuts", "Atalhos de save state no controle"},
++    {"Choose, unbind or disable Player 1's controller state shortcuts. Keyboard state controls remain available.",
++     "Escolha, remova ou desative os atalhos de save state no controle do Jogador 1. Os atalhos do teclado continuam funcionando."},
++    {"Use Player 1's assigned gamepad. Original retains LB save, hold RB load and Back + right stick rewind; three-button gameplay keeps its original shoulder rules. Choose a button or Unbound for each action. Custom shortcut buttons are reserved for that action. Keyboard F7/F8 remain available when disabled.",
++     "Usa o controle do Jogador 1. Original mantém LB para salvar, segurar RB para carregar e Back + analógico direito para voltar no tempo; no modo de três botões os gatilhos seguem as regras originais. Escolha um botão ou Sem botão para cada ação. Um botão escolhido fica reservado para essa ação. F7/F8 no teclado continuam funcionando quando isto está desligado."},
++    {"Save state shortcut", "Atalho para salvar estado"},
++    {"Load state shortcut", "Atalho para carregar estado"},
++    {"Rewind shortcut", "Atalho para voltar no tempo"},
++    {"Save / load action", "Ação de salvar / carregar"},
++    {"Open state menu", "Abrir menu de estados"},
++    {"Save / hold to load", "Salvar / segurar para carregar"},
++    {"Online Diagnostics", "Diagnóstico online"},
++    {"Online diagnostics", "Diagnóstico online"},
++    {"Record a log of online play to send with a bug report.", "Grava um registro do jogo online para enviar junto com um relatório de erro."},
++    {"Off", "Desligado"},
++    {"On", "Ligado"},
++    /* Language selector */
++    {"Auto (Windows)", "Automático (Windows)"},
++};
++
+ static const char* lookup(const LauncherI18nEntry* entries, int count,
+                           const char* english) {
+     if (!english) return "";
+@@ -224,8 +496,47 @@ static const char* lookup(const LauncherI18nEntry* entries, int count,
+     return english;
+ }
+ 
++/* RECOMP_UI_LANGUAGE "" (the default) or "auto" follows the system:
++ * Brazilian Portuguese when the display language is Portuguese, else
++ * English. The RECOMP_UI_LANGUAGE environment variable overrides both. */
++static const char* g_choice = nullptr;          /* nullptr = not chosen yet */
++static void (*g_change_callback)(const char*) = nullptr;
++
++static const char* system_language(void) {
++#ifdef _WIN32
++    if ((GetUserDefaultUILanguage() & 0x3FF) == LANG_PORTUGUESE) return "pt-BR";
++#else
++    const char* lang = std::getenv("LANG");
++    if (lang && lang[0] == 'p' && lang[1] == 't') return "pt-BR";
++#endif
++    return "en";
++}
++
++static const char* normalize_choice(const char* c) {
++    if (!c || !c[0] || std::strcmp(c, "auto") == 0) return "auto";
++    if (c[0] == 'p' || c[0] == 'P') return "pt-BR";
++    if (c[0] == 'i' || c[0] == 'I') return "it";
++    return "en";
++}
++
++const char* launcher_i18n_choice(void) {
++    if (!g_choice) {
++        const char* env = std::getenv("RECOMP_UI_LANGUAGE");
++        const char* build = RECOMP_UI_LANGUAGE;
++        g_choice = normalize_choice(env && env[0] ? env : build);
++    }
++    return g_choice;
++}
++
++void launcher_i18n_set_choice(const char* choice) { g_choice = normalize_choice(choice); }
++void launcher_i18n_set_change_callback(void (*callback)(const char*)) { g_change_callback = callback; }
++void launcher_i18n_notify_change(void) {
++    if (g_change_callback) g_change_callback(launcher_i18n_choice());
++}
++
+ const char* launcher_i18n_language(void) {
+-    return RECOMP_UI_LANGUAGE;
++    const char* c = launcher_i18n_choice();
++    return std::strcmp(c, "auto") == 0 ? system_language() : c;
+ }
+ 
+ const char* launcher_i18n_text(const char* english) {
+@@ -240,5 +551,72 @@ const char* launcher_i18n_text(const char* english) {
+         return lookup(kItalian, (int)(sizeof(kItalian) / sizeof(kItalian[0])),
+                       english);
+     }
++    if (std::strncmp(language, "pt", 2) == 0) {
++        return lookup(kPortuguese,
++                      (int)(sizeof(kPortuguese) / sizeof(kPortuguese[0])),
++                      english);
++    }
+     return english ? english : "";
+ }
++
++
++/* ---- mod provider texts in the current language ---- */
++template <size_t N> static void tr_field(char (&field)[N]) {
++    const char* t = launcher_i18n_text(field);
++    if (t != field && t && t[0]) {
++        std::strncpy(field, t, N - 1);
++        field[N - 1] = '\0';
++    }
++}
++
++static RecompLauncherCModProvider g_wrapped;
++static const RecompLauncherCModProvider* g_inner = nullptr;
++
++static int w_package_get(void* ctx, int i, RecompLauncherCModPackage* out) {
++    int ok = g_inner->package_get(ctx, i, out);
++    if (ok && out) { tr_field(out->name); tr_field(out->author); tr_field(out->description); tr_field(out->status); }
++    return ok;
++}
++static int w_option_get(void* ctx, const char* p, int i, RecompLauncherCModOption* out) {
++    int ok = g_inner->option_get(ctx, p, i, out);
++    if (ok && out) { tr_field(out->label); tr_field(out->description); tr_field(out->group); }
++    return ok;
++}
++static int w_choice_get(void* ctx, const char* p, const char* o, int i, RecompLauncherCModChoice* out) {
++    int ok = g_inner->choice_get(ctx, p, o, i, out);
++    if (ok && out) tr_field(out->label);
++    return ok;
++}
++static int w_feature_get(void* ctx, int i, RecompLauncherCModFeature* out) {
++    int ok = g_inner->feature_get(ctx, i, out);
++    if (ok && out) {
++        tr_field(out->package_name); tr_field(out->name); tr_field(out->author);
++        tr_field(out->description); tr_field(out->group); tr_field(out->status);
++    }
++    return ok;
++}
++static int w_feature_option_get(void* ctx, const char* p, const char* f, int i, RecompLauncherCModOption* out) {
++    int ok = g_inner->feature_option_get(ctx, p, f, i, out);
++    if (ok && out) { tr_field(out->label); tr_field(out->description); tr_field(out->group); }
++    return ok;
++}
++static int w_feature_choice_get(void* ctx, const char* p, const char* f, const char* o, int i,
++                                RecompLauncherCModChoice* out) {
++    int ok = g_inner->feature_choice_get(ctx, p, f, o, i, out);
++    if (ok && out) tr_field(out->label);
++    return ok;
++}
++
++const RecompLauncherCModProvider* launcher_i18n_wrap_mods(const RecompLauncherCModProvider* mods) {
++    if (!mods) return mods;
++    if (mods == &g_wrapped) return mods;
++    g_inner = mods;
++    g_wrapped = *mods;
++    if (mods->package_get) g_wrapped.package_get = w_package_get;
++    if (mods->option_get) g_wrapped.option_get = w_option_get;
++    if (mods->choice_get) g_wrapped.choice_get = w_choice_get;
++    if (mods->feature_get) g_wrapped.feature_get = w_feature_get;
++    if (mods->feature_option_get) g_wrapped.feature_option_get = w_feature_option_get;
++    if (mods->feature_choice_get) g_wrapped.feature_choice_get = w_feature_choice_get;
++    return &g_wrapped;
++}
+diff --git a/src/common/launcher_i18n.h b/src/common/launcher_i18n.h
+index 4f8c2f1..63de9d2 100644
+--- a/src/common/launcher_i18n.h
++++ b/src/common/launcher_i18n.h
+@@ -1,4 +1,27 @@
+ #pragma once
+ 
++#include "recomp_launcher.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
+ const char* launcher_i18n_language(void);
+ const char* launcher_i18n_text(const char* english);
++
++/* Language choice: "auto" (follow the system), "en" or "pt-BR".
++ * launcher_i18n_set_choice changes the language at once; the launcher's
++ * language box calls it and then the change callback, which a game uses to
++ * save the choice and refresh its own texts. */
++const char* launcher_i18n_choice(void);
++void launcher_i18n_set_choice(const char* choice);
++void launcher_i18n_set_change_callback(void (*callback)(const char* choice));
++void launcher_i18n_notify_change(void);
++
++/* The mod provider seen through the current language: feature, option and
++ * choice texts are passed through launcher_i18n_text. */
++const RecompLauncherCModProvider* launcher_i18n_wrap_mods(const RecompLauncherCModProvider* mods);
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/src/common/launcher_model.c b/src/common/launcher_model.c
+index c48b324..2d423b9 100644
+--- a/src/common/launcher_model.c
++++ b/src/common/launcher_model.c
+@@ -20,6 +20,7 @@
+ // into any game or either prototype backend.
+ 
+ #include "launcher_model.h"
++#include "launcher_i18n.h"
+ #include "launcher_system.h"
+ #include "launcher_input.h"
+ 
+@@ -790,7 +791,7 @@ void launcher_model_init(LauncherModel* m,
+         m->rom_patch_cache_dir  = game->rom_patch_cache_dir;
+         m->rom_patch_required_sha1 = game->rom_patch_required_sha1;
+ #if RECOMP_UI_ENABLE_MODS
+-        m->mods                 = game->mods;
++        m->mods                 = launcher_i18n_wrap_mods(game->mods);
+         m->verified_rom_changed_cb = game->verified_rom_changed_cb;
+ #else
+         /* The provider ABI is always present for stable consumer structs, but

@@ -173,7 +173,7 @@ No original, segurar o botão de pulo faz o Pica-Pau pular de novo toda vez que 
   - Pica-Pau: jogabilidade
 - As mudanças valem na hora.
 - O lançador que abre antes do jogo tem as mesmas opções, além de tamanho da janela, tela cheia, escala inteira ou suave, e o Widescreen.
-- O lançador, os menus e os textos das opções ficam em português quando o Windows está em português, e em inglês nos outros idiomas.
+- Idioma: escolha na caixa **Idioma / Language**, embaixo no lançador (Automático, Português ou English). Automático segue o Windows: português quando o Windows está em português, inglês nos outros idiomas. A escolha fica salva no `picapau.ini`.
 
 ![Menu no jogo](docs/screenshots/ingame-menu.png)
 

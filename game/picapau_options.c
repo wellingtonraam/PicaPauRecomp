@@ -30,32 +30,31 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if RECOMP_LAUNCHER
+#include "launcher_i18n.h"
+#endif
 
 static char s_ini[1024];
 
-/* Language: Brazilian Portuguese when Windows' display language is
- * Portuguese (or LANG starts with "pt" elsewhere), English otherwise. The
- * environment variable PICAPAU_LANG = en | pt overrides it. The launcher
- * (recomp-ui, patched in patches/recomp-ui) uses the same rule. */
+/* Language: the choice in the launcher's "Idioma / Language" box, saved as
+ * [ui] language = auto | pt-BR | en in picapau.ini. Auto (the default) is
+ * Brazilian Portuguese when Windows' display language is Portuguese, English
+ * otherwise. The environment variable PICAPAU_LANG = en | pt overrides it. */
 #ifdef _WIN32
 __declspec(dllimport) unsigned short __stdcall GetUserDefaultUILanguage(void);
 #endif
 int picapau_lang_pt(void)
 {
-    static int pt = -1;
-    if (pt < 0) {
-        const char *e = getenv("PICAPAU_LANG");
-        if (e && *e) pt = (e[0] == 'p' || e[0] == 'P');
-        else {
-#ifdef _WIN32
-            pt = (GetUserDefaultUILanguage() & 0x3FF) == 0x16;   /* LANG_PORTUGUESE */
+    const char *e = getenv("PICAPAU_LANG");
+    if (e && *e) return e[0] == 'p' || e[0] == 'P';
+#if RECOMP_LAUNCHER
+    return strncmp(launcher_i18n_language(), "pt", 2) == 0;
+#elif defined(_WIN32)
+    return (GetUserDefaultUILanguage() & 0x3FF) == 0x16;   /* LANG_PORTUGUESE */
 #else
-            const char *l = getenv("LANG");
-            pt = l && l[0] == 'p' && l[1] == 't';
+    const char *l = getenv("LANG");
+    return l && l[0] == 'p' && l[1] == 't';
 #endif
-        }
-    }
-    return pt;
 }
 
 static const struct { const char *en, *pt; } k_pt[] = {
@@ -174,9 +173,20 @@ static void trim(char *s)
 }
 
 static void localize_menu(void);
+#if RECOMP_LAUNCHER
+/* The launcher's language box: save the choice and retranslate the rows. */
+static void language_changed(const char *choice)
+{
+    (void)choice;
+    picapau_options_save();
+    localize_menu();
+}
+#endif
 void picapau_options_load(const char *settings_path)
 {
-    localize_menu();
+#if RECOMP_LAUNCHER
+    launcher_i18n_set_change_callback(language_changed);
+#endif
     s_ini[0] = 0;
     if (settings_path && *settings_path) {
         const char *slash = strrchr(settings_path, '/');
@@ -191,7 +201,7 @@ void picapau_options_load(const char *settings_path)
         snprintf(s_ini, sizeof s_ini, "picapau.ini");
     }
     FILE *f = fopen(s_ini, "rb");
-    if (!f) return;
+    if (!f) { localize_menu(); return; }
     char line[256];
     while (fgets(line, sizeof line, f)) {
         trim(line);
@@ -216,8 +226,12 @@ void picapau_options_load(const char *settings_path)
         else if (!strcmp(key, "jump")) picapau_gameplay_set_jump(atoi(val));
         else if (!strcmp(key, "autopeck")) picapau_gameplay_set_autopeck(atoi(val) != 0);
         else if (!strcmp(key, "jumppress")) picapau_gameplay_set_jumppress(atoi(val) != 0);
+#if RECOMP_LAUNCHER
+        else if (!strcmp(key, "language")) launcher_i18n_set_choice(val);
+#endif
     }
     fclose(f);
+    localize_menu();
 }
 
 int picapau_options_save(void)
@@ -235,6 +249,10 @@ int picapau_options_save(void)
     fprintf(f, "\n# Gameplay: changes game logic (0 = original)\n[gameplay]\nreach = %d\njump = %d\nautopeck = %d\njumppress = %d\n",
             picapau_gameplay_reach(), picapau_gameplay_jump(),
             picapau_gameplay_autopeck(), picapau_gameplay_jumppress());
+#if RECOMP_LAUNCHER
+    fprintf(f, "\n# Language of the launcher and menus: auto (follow Windows), pt-BR or en\n[ui]\nlanguage = %s\n",
+            launcher_i18n_choice());
+#endif
     return fclose(f) == 0;
 }
 
@@ -280,20 +298,29 @@ GameMenuItem picapau_menu_items[] = {
 const int picapau_menu_item_count = (int)(sizeof picapau_menu_items / sizeof picapau_menu_items[0]);
 void picapau_options_menu_save(void) { picapau_options_save(); }
 
-/* Translate the menu rows once, before the menu is built. */
+/* Put the menu rows in the current language. The English texts are kept,
+ * so the language can change more than once. */
 static void localize_menu(void)
 {
-    static int done;
-    if (done || !picapau_lang_pt()) return;
-    done = 1;
-    for (int i = 0; i < picapau_menu_item_count; ++i) {
-        GameMenuItem *it = &picapau_menu_items[i];
-        it->section = picapau_tr(it->section);
-        it->label = picapau_tr(it->label);
-        it->description = picapau_tr(it->description);
+    enum { N = sizeof picapau_menu_items / sizeof picapau_menu_items[0],
+           H = sizeof s_hud_choices / sizeof s_hud_choices[0] };
+    static const char *en[N][3], *en_hud[H];
+    static int saved;
+    if (!saved) {
+        saved = 1;
+        for (int i = 0; i < N; ++i) {
+            en[i][0] = picapau_menu_items[i].section;
+            en[i][1] = picapau_menu_items[i].label;
+            en[i][2] = picapau_menu_items[i].description;
+        }
+        for (int i = 0; i < H; ++i) en_hud[i] = s_hud_choices[i];
     }
-    for (size_t i = 0; i < sizeof s_hud_choices / sizeof s_hud_choices[0]; ++i)
-        s_hud_choices[i] = picapau_tr(s_hud_choices[i]);
+    for (int i = 0; i < N; ++i) {
+        picapau_menu_items[i].section = picapau_tr(en[i][0]);
+        picapau_menu_items[i].label = picapau_tr(en[i][1]);
+        picapau_menu_items[i].description = picapau_tr(en[i][2]);
+    }
+    for (int i = 0; i < H; ++i) s_hud_choices[i] = picapau_tr(en_hud[i]);
 }
 
 #if RECOMP_LAUNCHER

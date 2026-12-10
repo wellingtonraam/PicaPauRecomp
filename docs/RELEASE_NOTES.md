@@ -2,7 +2,11 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.0
+### What's new in 1.1.1
+- **Language choice:** a new **Idioma / Language** box at the bottom of the launcher switches between Auto (follows Windows), Português and English, right away. The choice is saved.
+- **Text fixes:** headings with accents (VÍDEO, ÁUDIO) no longer show "??"; the "Configurações" button is no longer cut off; the ROM line, the 3/6-button pad choice and the Widescreen, diagnostics and audio features are now translated too.
+
+### New in 1.1.0
 **Gameplay improvements.** Each one is an option and all of them are **off by default**. Turn them on in the launcher under **Mods → Pica-Pau: gameplay**, or press **Esc** during the game.
 - **Larger attack reach:** the peck hits a 15×15 px area at the beak instead of a 5×5 px spot, so you no longer have to walk into enemies to hit them. Pica-Pau's own hit area and the enemies' areas do not change.
 - **Modern jump:** air control like Super Mario World. In the air, Pica-Pau moves while you hold a direction, stops when you let go and turns when you reverse. There is no more slingshot launch, and a short press gives a short hop. A full jump keeps the original height and distance.

@@ -173,7 +173,7 @@ In the original, holding the jump button makes Pica-Pau jump again every time he
   - Pica-Pau: gameplay
 - Changes apply immediately.
 - The launcher that opens before the game has the same options, plus window size, full screen, integer or smooth scaling, and Widescreen.
-- The launcher, the menus and the option texts are in Brazilian Portuguese when Windows is set to Portuguese, and in English otherwise.
+- Language: pick it in the **Idioma / Language** box at the bottom of the launcher (Auto, Português or English). Auto follows Windows: Brazilian Portuguese when Windows is in Portuguese, English otherwise. The choice is saved in `picapau.ini`.
 
 ![In-game menu](docs/screenshots/ingame-menu.png)
 
