@@ -94,9 +94,24 @@ def main():
     stage.mkdir(parents=True)
 
     # Launcher
+    # Version record (Properties > Details) and manifest: csc writes the
+    # VERSIONINFO resource from these assembly attributes.
+    nums = ".".join((ver.split("-")[0].split(".") + ["0", "0", "0"])[:4])
+    info = out / "PicaPauLauncher.AssemblyInfo.cs"
+    info.write_text(
+        "using System.Reflection;\n"
+        '[assembly: AssemblyTitle("PicaPauRecomp setup launcher")]\n'
+        '[assembly: AssemblyDescription("Builds the native PC version of Ferias Frustradas do Pica-Pau from your own ROM, then starts it")]\n'
+        '[assembly: AssemblyCompany("PicaPauRecomp project")]\n'
+        '[assembly: AssemblyProduct("PicaPauRecomp")]\n'
+        '[assembly: AssemblyCopyright("Open source; see LICENSE.txt. No game data included.")]\n'
+        f'[assembly: AssemblyVersion("{nums}")]\n'
+        f'[assembly: AssemblyFileVersion("{nums}")]\n'
+        f'[assembly: AssemblyInformationalVersion("{ver}")]\n', encoding="utf-8")
     run = [str(find_csc()), "-nologo", "-target:winexe", "-optimize",
            f"-out:{stage / 'PicaPauRecomp.exe'}", "-r:System.Web.Extensions.dll",
-           str(ROOT / "tools/dist/launcher/PicaPauLauncher.cs")]
+           f"-win32manifest:{ROOT / 'tools/dist/launcher/PicaPauLauncher.manifest'}",
+           str(ROOT / "tools/dist/launcher/PicaPauLauncher.cs"), str(info)]
     ico = ROOT / "tools/dist/launcher/icon.ico"
     if ico.exists():
         run.insert(4, f"-win32icon:{ico}")

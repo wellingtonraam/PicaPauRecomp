@@ -2,7 +2,10 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.2
+### What's new in 1.1.3
+- **Setup launcher details:** the PicaPauRecomp.exe in the zip (the setup launcher that builds the game from your ROM) now carries the Windows version record and an application manifest (runs as the normal user, never asks for administrator rights). This makes it look less like an unknown program to antivirus heuristics.
+
+### New in 1.1.2
 - **Remaster after a checkpoint:** after dying and coming back at a checkpoint, widescreen and the remaster effects kept switching off until the next stage. They now stay on, at any checkpoint.
 - **English names:** the English text now calls the hero Woody Woodpecker (the options are under **Woody Woodpecker: remaster** and **Woody Woodpecker: gameplay**). The Portuguese text keeps Pica-Pau.
 - **Program details:** the .exe now carries the Windows version record (product name, version, description) shown under Properties > Details.
