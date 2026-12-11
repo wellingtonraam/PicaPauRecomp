@@ -1,0 +1,20 @@
+Save states: let a game whose frame wait is an interrupt-flag poll offer its
+resumable boundary (GameSpec.state_at_boundary) at that poll.
+Applied to segagenesisrecomp 48acf69 by tools/dist/apply_patches.py.
+
+diff --git a/runner/glue.c b/runner/glue.c
+index cc9dff1..61b7a99 100644
+--- a/runner/glue.c
++++ b/runner/glue.c
+@@ -1433,6 +1433,11 @@ void glue_yield_for_interrupt_poll(void)
+         return;
+ 
+     s_watchdog_counter = 0;
++    /* Games whose frame wait is an interrupt-flag poll (no detected
++     * WaitForVBla) offer their save-state boundary here; the adapter's
++     * state_at_boundary decides whether this poll is a resumable loop. */
++    if (s_state_requested && g_game_spec.state_at_boundary && g_game_spec.state_at_boundary())
++        s_state_parked=1;
+     { char stack_marker; game_stack_note("irq-poll", &stack_marker); }
+     yield_to_main(GLUE_YIELD_IRQPOLL);
+ }

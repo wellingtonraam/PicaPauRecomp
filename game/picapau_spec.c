@@ -61,6 +61,79 @@ static void frame_post(uint64_t frame_count)
             (unsigned long long)s.slice_failures, s.last_width);
 }
 
+/* ---- Save states ----
+ * The host C stack of the recompiled game cannot be saved, so a state is
+ * taken only at one known point and a load restarts the game there.
+ *   $000352  mode dispatcher: loop at $00036E calls the handler of mode
+ *            $FF0000 through the table at $010258 (JSR at $0003A4, returns
+ *            to $0003A6).
+ *   $001B70  stage handler (play): its per-frame loop ($001CF6) ends with
+ *            the frame wait JSR $000508 at $001D3A (returns to $001D40).
+ *   $0023AA  stage handler (demo): same loop shape, wait at $0024EE
+ *            (returns to $0024F4).
+ *   $000508  frame wait: LINK A6,#0, then polls $FF0002 (interrupt poll).
+ * Boundary = the fiber parked in that poll with exactly this chain. A load
+ * unwinds $000508's frame and resumes the stage loop after the wait; when the
+ * stage ends, its RTS returns into the dispatcher loop at $00036E. */
+#define SS_PLAY_RET   0x001D40u
+#define SS_DEMO_RET   0x0024F4u
+#define SS_MODE_RET   0x0003A6u
+#define SS_DISPATCH   0x00036Eu
+
+static uint32_t ram32(uint32_t a)
+{
+    a &= 0xFFFFu;
+    return (uint32_t)g_ram[a] << 24 | (uint32_t)g_ram[(a + 1) & 0xFFFFu] << 16 |
+           (uint32_t)g_ram[(a + 2) & 0xFFFFu] << 8 | g_ram[(a + 3) & 0xFFFFu];
+}
+
+/* A6 = $000508's frame: [A6] saved A6, [A6+4] return into the stage loop;
+ * the stage handler's own frame returns into the dispatcher. */
+static int at_stage_wait(void)
+{
+    uint32_t a6 = g_cpu.A[6] & 0xFFFFFFu;
+    if ((a6 & 0xFF0000u) != 0xFF0000u || (g_cpu.A[7] & 0xFFFFFFu) != a6) return 0;
+    uint32_t ret = ram32(a6 + 4) & 0xFFFFFFu;
+    if (ret != SS_PLAY_RET && ret != SS_DEMO_RET) return 0;
+    uint32_t up = ram32(a6) & 0xFFFFFFu;
+    if ((up & 0xFF0000u) != 0xFF0000u || (ram32(up + 4) & 0xFFFFFFu) != SS_MODE_RET) return 0;
+    return (int)ret;
+}
+
+static int state_at_boundary(void) { return at_stage_wait() != 0; }
+
+static uint32_t save_resume_pc(uint8_t mode)
+{
+    (void)mode;   /* the restored stack, not the mode byte, says where we are */
+    int ret = at_stage_wait();
+    return ret ? (uint32_t)ret : GAME_RESUME_PC_UNSUPPORTED;
+}
+
+static void call_resume(uint32_t pc)
+{
+    if (pc == SS_PLAY_RET || pc == SS_DEMO_RET) {   /* finish $000508: UNLK A6, RTS */
+        g_cpu.A[7] = g_cpu.A[6];
+        g_cpu.A[6] = ram32(g_cpu.A[7]); g_cpu.A[7] += 4;
+        g_cpu.A[7] += 4;
+    }
+    recomp_call_addr(pc);
+}
+
+/* The adapter keeps no simulation state at the boundary (the gameplay hook's
+ * only per-call flag is clear outside its routine); the payload is a tag. */
+static const char s_state_tag[8] = "PICAPAU1";
+static size_t state_size(void) { return sizeof s_state_tag; }
+static int state_save(void *data, size_t size)
+{
+    if (size != sizeof s_state_tag) return 0;
+    memcpy(data, s_state_tag, size); return 1;
+}
+static int state_load(const void *data, size_t size, int apply)
+{
+    (void)apply;
+    return size == sizeof s_state_tag && !memcmp(data, s_state_tag, size);
+}
+
 const GameSpec g_game_spec = {
     .display_name = "Ferias Frustradas do Pica-Pau",
     .short_name = "PICAPAU",
@@ -83,4 +156,14 @@ const GameSpec g_game_spec = {
     .menu_items = picapau_menu_items,
     .menu_item_count = 16,
     .menu_save = picapau_options_menu_save,
+    /* Save states: see the boundary notes above. Raw machine payloads are
+     * only valid for the build that wrote them. */
+    .state_build_id = "picapau " __DATE__ " " __TIME__,
+    .state_size = state_size,
+    .state_save = state_save,
+    .state_load = state_load,
+    .state_at_boundary = state_at_boundary,
+    .save_resume_pc = save_resume_pc,
+    .call_resume = call_resume,
+    .dispatch_main_loop_pc = SS_DISPATCH,
 };

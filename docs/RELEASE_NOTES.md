@@ -2,7 +2,10 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.3
+### What's new in 1.1.4
+- **Save states fixed:** loading a state no longer breaks the game. A save is now taken at the end of a gameplay frame, the only point the game can safely resume from, so it can take a moment and only works during play. Loading puts you back exactly where you saved. States saved with older versions can't be loaded; save again.
+
+### New in 1.1.3
 - **Setup launcher details:** the PicaPauRecomp.exe in the zip (the setup launcher that builds the game from your ROM) now carries the Windows version record and an application manifest (runs as the normal user, never asks for administrator rights). This makes it look less like an unknown program to antivirus heuristics.
 
 ### New in 1.1.2
