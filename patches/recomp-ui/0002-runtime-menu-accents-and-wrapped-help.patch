@@ -1,0 +1,185 @@
+Runtime menu: accented Latin letters (UTF-8) draw as their base letter in
+the 5x7 font instead of vanishing (BOTÃO -> BOTAO), adds ; and ' glyphs,
+and a long row description wraps over up to 8 footer lines (the list
+shrinks to fit) instead of being cut at the panel edge. When rows do not
+all fit, an arrow under the list shows that more rows are below (or above).
+Applied to recomp-ui ff93c64 by tools/dist/apply_patches.py.
+
+diff --git a/src/common/recomp_runtime_ui.c b/src/common/recomp_runtime_ui.c
+index 90c5529..3841d0a 100644
+--- a/src/common/recomp_runtime_ui.c
++++ b/src/common/recomp_runtime_ui.c
+@@ -595,6 +595,7 @@ static uint64_t glyph_bits(unsigned char c) {
+     case '+': return GLYPH(0,4,4,31,4,4,0);
+     case '/': return GLYPH(1,2,2,4,8,8,16);
+     case ':': return GLYPH(0,4,4,0,4,4,0);
++    case ';': return GLYPH(0,4,4,0,4,4,8);
+     case '.': return GLYPH(0,0,0,0,0,6,6);
+     case ',': return GLYPH(0,0,0,0,6,6,4);
+     case '(': return GLYPH(2,4,8,8,8,4,2);
+@@ -648,15 +649,33 @@ static void outline(void *pixels, int width, int height, int pitch, int x, int y
+     rect(pixels,width,height,pitch,x+w-thickness,y,thickness,h,color,255);
+ }
+ 
++/* The 5x7 font is ASCII. Accented Latin-1 letters in UTF-8 (the menu's
++ * Portuguese texts) draw as their base letter; other non-ASCII bytes are
++ * skipped. Returns the ASCII character, or 0 for nothing to draw, and moves
++ * *p past the whole character. */
++static unsigned char fold_char(const unsigned char **p) {
++    unsigned char c = *(*p)++;
++    if (c < 0x80) return c;
++    if (c == 0xC3 && **p >= 0x80 && **p < 0xC0) {
++        static const char k_latin1[] =
++            "AAAAAAACEEEEIIII" "DNOOOOOxOUUUUYTs"
++            "aaaaaaaceeeeiiii" "dnooooo/ouuuuyty";
++        return (unsigned char)k_latin1[*(*p)++ - 0x80];
++    }
++    while ((**p & 0xC0) == 0x80) ++*p;
++    return 0;
++}
++
+ static void draw_text(void *pixels, int width, int height, int pitch, int x,
+                       int y, int scale, uint32_t color, const char *text,
+                       int max_x) {
+     if (!text) return;
+     int cursor = x;
+-    for (const unsigned char *p = (const unsigned char *)text; *p; ++p) {
+-        if (*p >= 0x80) continue;
++    for (const unsigned char *p = (const unsigned char *)text; *p;) {
++        unsigned char ch = fold_char(&p);
++        if (!ch) continue;
+         if (cursor + 5 * scale > max_x) break;
+-        uint64_t bits = glyph_bits(*p);
++        uint64_t bits = glyph_bits(ch);
+         for (int gy = 0; gy < 7; ++gy) {
+             unsigned row = (unsigned)((bits >> (gy * 5)) & 31);
+             for (int gx = 0; gx < 5; ++gx)
+@@ -671,11 +690,63 @@ static void draw_text(void *pixels, int width, int height, int pitch, int x,
+ static int text_width(const char *text, int scale) {
+     int count = 0;
+     if (!text) return 0;
+-    for (const unsigned char *p = (const unsigned char *)text; *p; ++p)
+-        if (*p < 0x80) ++count;
++    for (const unsigned char *p = (const unsigned char *)text; *p;)
++        if (fold_char(&p)) ++count;
+     return count * 6 * scale;
+ }
+ 
++/* Splits text into lines of at most max_chars drawn characters, breaking at
++ * spaces. Returns the line count (at most max_lines); starts[i]/ends[i] are
++ * byte offsets. The last line keeps whatever is left. */
++enum { RUNTIME_HELP_LINES = 8, RUNTIME_HELP_LINE_H = 8, RUNTIME_ARROW_H = 9 };
++
++/* Scroll arrow: a 7 px wide triangle, pointing down (more rows below) or
++ * up (more rows above), centred at cx with its top at y. */
++static void draw_arrow(void *pixels, int width, int height, int pitch, int cx,
++                       int y, int scale, uint32_t color, int down) {
++    for (int r = 0; r < 4; ++r) {
++        int half = down ? 3 - r : r;
++        rect(pixels,width,height,pitch,cx-half*scale-scale/2,y+r*scale,
++             (half*2+1)*scale,scale,color,255);
++    }
++}
++static int wrap_text(const char *text, int max_chars, int max_lines,
++                     int *starts, int *ends) {
++    if (!text || !*text || max_chars < 1 || max_lines < 1) return 0;
++    const unsigned char *base = (const unsigned char *)text, *p = base;
++    int lines = 0;
++    while (*p && lines < max_lines) {
++        while (*p == ' ') ++p;
++        if (!*p) break;
++        const unsigned char *start = p, *brk = NULL, *q = p;
++        int n = 0;
++        while (*q) {
++            const unsigned char *at = q;
++            if (*q == ' ') brk = at;
++            if (fold_char(&q)) ++n;
++            if (n > max_chars) { q = at; break; }
++        }
++        const unsigned char *end = !*q ? q : brk && brk > start ? brk : q;
++        if (lines == max_lines - 1) end = base + strlen(text);
++        starts[lines] = (int)(start - base); ends[lines] = (int)(end - base);
++        ++lines;
++        p = end;
++    }
++    return lines;
++}
++
++static const char *runtime_help(const RecompRuntimeUi *ui) {
++    const char *help = "UP/DOWN SELECT  LEFT/RIGHT CHANGE  ENTER ACCEPT";
++    if (ui->in_section) {
++        char folder[96];
++        const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(
++            (RecompRuntimeUi *)ui, ui->row_index, folder, sizeof(folder));
++        if (item && item->description && *item->description) help = item->description;
++        else if (!item && folder[0]) help = "ENTER OPEN  ESC BACK";
++    }
++    return help;
++}
++
+ static void item_value(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
+                        char *out, size_t out_size) {
+     if (item->type == RECOMP_RUNTIME_UI_ACTION) {
+@@ -772,10 +843,22 @@ static RuntimeLayout runtime_layout(const RecompRuntimeUi *ui, int width, int he
+         l.header_extra = 10*s;
+     l.list_y = l.panel.y+32*s+l.header_extra;
+     l.footer_y = l.panel.y+l.panel.h-(l.touch ? 32 : 28)*s;
++    if (!l.touch) {
++        /* Long descriptions wrap onto more footer lines. */
++        int st[RUNTIME_HELP_LINES], en[RUNTIME_HELP_LINES];
++        int lines = wrap_text(runtime_help(ui), (l.panel.w-2*l.pad)/(6*s),
++                              RUNTIME_HELP_LINES, st, en);
++        if (lines > 1) l.footer_y -= (lines-1)*RUNTIME_HELP_LINE_H*s;
++    }
+     l.row_h = (l.touch ? 26 : 15)*s;
+     l.visible = (l.footer_y-l.list_y)/l.row_h;
+     if (l.visible < 1) l.visible = 1;
+     l.count = ui->in_section ? recomp_runtime_ui_page_entry_count(ui) : ui->section_count;
++    if (!l.touch && l.count > (size_t)l.visible) {
++        /* Leave room under the list for the scroll arrow. */
++        int v = (l.footer_y-l.list_y-RUNTIME_ARROW_H*s)/l.row_h;
++        if (v >= 1) l.visible = v;
++    }
+     const size_t selection = ui->in_section ? ui->row_index : ui->section_index;
+     if (selection >= (size_t)l.visible) l.first = selection-(size_t)l.visible+1;
+     const int gap=4*s, bw=(l.panel.w-2*l.pad-3*gap)/4;
+@@ -1000,21 +1083,30 @@ void recomp_runtime_ui_render_argb8888(RecompRuntimeUi *ui, void *pixels,
+         }
+     }
+ 
+-    const char *help = "UP/DOWN SELECT  LEFT/RIGHT CHANGE  ENTER ACCEPT";
+-    if (ui->in_section) {
+-        char folder[96];
+-        const RecompRuntimeUiItem *item = recomp_runtime_ui_page_entry(
+-            ui, ui->row_index, folder, sizeof(folder));
+-        if (item && item->description && *item->description) help = item->description;
+-        else if (!item && folder[0]) help = "ENTER OPEN  ESC BACK";
++    if (!layout.touch && count > (size_t)visible) {
++        const int down = first + (size_t)visible < count;
++        draw_arrow(pixels,width,height,pitch,panel_x+panel_w/2,
++                   footer_y-4*scale-RUNTIME_ARROW_H*scale+2*scale,scale,
++                   down ? white : muted,down);
+     }
++    const char *help = runtime_help(ui);
+     rect(pixels,width,height,pitch,panel_x+pad,footer_y-4*scale,
+          panel_w-pad*2,scale,border,255);
+     if(layout.touch) {
+         static const char *labels[]={"Back","Up","Down","Close"};
+         for(int i=0;i<4;++i)runtime_button(pixels,width,height,pitch,layout.footer[i],scale,border,white,labels[i]);
+-    } else draw_text(pixels,width,height,pitch,panel_x+pad,footer_y+3*scale,scale,
+-                     muted,help,panel_x+panel_w-pad);
++    } else {
++        int st[RUNTIME_HELP_LINES], en[RUNTIME_HELP_LINES];
++        int lines = wrap_text(help, (panel_w-2*pad)/(6*scale), RUNTIME_HELP_LINES, st, en);
++        for (int i = 0; i < lines; ++i) {
++            char buf[512];
++            int len = en[i]-st[i];
++            if (len > (int)sizeof buf - 1) len = (int)sizeof buf - 1;
++            memcpy(buf, help+st[i], (size_t)len); buf[len] = 0;
++            draw_text(pixels,width,height,pitch,panel_x+pad,footer_y+3*scale+i*RUNTIME_HELP_LINE_H*scale,scale,
++                      muted,buf,panel_x+panel_w-pad);
++        }
++    }
+     if (ui->status_frames) {
+         int status_w = text_width(ui->status, scale);
+         draw_text(pixels,width,height,pitch,panel_x+panel_w-pad-status_w,

@@ -1,0 +1,60 @@
+Input: optional GameSpec.input_remap, applied to the live host mask in
+input_requested_cb (e.g. one extra button for a two-button special). With
+it set, a 3-button pad still reports its X/Y/Z/Mode binds to the remap.
+Applied to segagenesisrecomp 48acf69 by tools/dist/apply_patches.py.
+
+diff --git a/runner/game_spec.h b/runner/game_spec.h
+--- a/runner/game_spec.h
++++ b/runner/game_spec.h
+@@ -263,6 +263,12 @@
+      * without configured sites incur no calls or behavior changes. */
+     int       (*instruction_hook)(uint32_t pc);
+ 
++    /* Optional: rewrite a port's live host mask (GPAD_* bits, keyboard +
++     * gamepad) before the game reads it, e.g. one extra button pressing a
++     * two-button combination. Script/TCP/netplay-published input is not
++     * passed through it. Set it by name (designated initializer). */
++    uint16_t  (*input_remap)(int player, uint16_t mask);
++
+     /* Opt-in main-program CPU headroom, queried at each scheduler slice.
+      * NULL / <=1 = exact native timing. IRQ, DMA, raster and sound clocks
+      * stay native. A game must retain its real VBlank wait as the tick gate.
+diff --git a/runner/gamepad.c b/runner/gamepad.c
+--- a/runner/gamepad.c
++++ b/runner/gamepad.c
+@@ -15,6 +15,7 @@
+ 
+ #include "gamepad.h"
+ #include "input_map.h"
++#include "game_spec.h"
+ #include <recomp_input.h>
+ 
+ #include <SDL2/SDL.h>
+@@ -262,8 +263,10 @@
+     uint16_t m = 0;
+ 
+     for (int b = 0; b < GB_COUNT; b++) {
+-        /* In 3-button mode the X/Y/Z/Mode binds are inert. */
+-        if (pi->pad_type != PAD_6BUTTON && b >= GB_X) continue;
++        /* In 3-button mode the X/Y/Z/Mode binds are inert, unless the game
++         * remaps them (GameSpec.input_remap); the 3-button port still
++         * ignores those bits. */
++        if (pi->pad_type != PAD_6BUTTON && b >= GB_X && !g_game_spec.input_remap) continue;
+         if(!player && g_input_map.shortcuts.enabled && pi->pad[b].kind==GP_BIND_BUTTON &&
+            (pi->pad[b].code==g_input_map.shortcuts.save_button ||
+             pi->pad[b].code==g_input_map.shortcuts.load_button ||
+diff --git a/runner/main.c b/runner/main.c
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -1142,6 +1142,11 @@
+      * Mode) are not expressible through the GenesisButton callback and are
+      * OR'd in directly by the own-backend pad push. */
+     uint16_t mask = input_current_mask((int)player_id);
++    /* A game may turn a host button into others (e.g. one button for a
++     * two-button special). Done here, at the live source, so scripts,
++     * replays and netplay record the buttons the game actually saw. */
++    if (g_game_spec.input_remap)
++        mask = g_game_spec.input_remap((int)player_id, mask);
+     GenesisButton gb;
+     switch (button_id) {
+         case GB_UP:    gb = GB_UP;    break;

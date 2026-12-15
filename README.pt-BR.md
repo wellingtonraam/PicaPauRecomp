@@ -138,22 +138,24 @@ Mostra a taxa de quadros real (média de meio segundo) no canto superior direito
 
 ## Melhorias de jogabilidade
 
-As reclamações mais comuns sobre o jogo, corrigidas como opções. Diferente do remaster, elas mudam o jeito de jogar, então todas vêm **desligadas** e o jogo original fica a um clique de distância. Para ligar:
+As reclamações mais comuns sobre o jogo, corrigidas como opções. Diferente do remaster, elas mudam o jeito de jogar, então todas vêm **desligadas** (menos a vibração) e o jogo original fica a um clique de distância. Para ligar:
 - no lançador (**Mods → Pica-Pau: jogabilidade**) antes de jogar
 - ou durante o jogo: aperte **Esc** e abra **Pica-Pau: jogabilidade**
 
-### Alcance de ataque maior
+### Ataque moderno
 
-No original, a bicada só acerta um ponto de 5×5 pixels na ponta do bico, enquanto os inimigos ocupam o sprite inteiro, então é preciso praticamente entrar no inimigo para acertá-lo. Com esta opção a bicada acerta uma área de 15×15 pixels no bico. Só a bicada cresce: a área em que o Pica-Pau é atingido e a dos inimigos continuam iguais.
+Corrige os erros de colisão da jogabilidade antiga. No original, a bicada só acerta um ponto de 5×5 pixels na ponta do bico, enquanto os inimigos ocupam o sprite inteiro, então é preciso praticamente entrar no inimigo para acertá-lo. Com esta opção a bicada acerta uma área de 15×15 pixels no bico. Só a bicada cresce: a área em que o Pica-Pau é atingido e a dos inimigos continuam iguais.
 
 ### Pulo moderno
 
-O pulo com corrida original joga o Pica-Pau para a frente com mais do que o dobro da velocidade de andar e depois vai freando no ar, como um estilingue, e o direcional quase não faz diferença depois que ele sai do chão. O pulo moderno funciona como no Super Mario World:
-- no ar ele anda enquanto você segura uma direção, para quando você solta e vira quando você inverte
-- soltar o botão de pulo cedo dá um pulo mais baixo; segurar dá o pulo completo
-- o arco tem uma pausa menor no alto e uma queda mais firme
+Adapta o pulo do Pica-Pau para uma jogabilidade moderna, no estilo do Super Mario Bros. 3:
+- segurar o botão por mais tempo pula mais alto; um toque rápido dá um pulinho
+- ele sobe devagar e cai rápido
+- no ar dá para corrigir a direção e frear, e ele mantém a velocidade quando você solta
+- ainda dá para pular logo depois de sair de uma plataforma, e apertar pouco antes de pousar pula assim que ele toca o chão
+- cada pulo precisa de um novo aperto
 
-O pulo completo mantém a altura e a distância originais, então todos os buracos e plataformas das fases continuam alcançáveis como foram projetados.
+No chão ele continua andando como no original.
 
 ### Segurar para atacar
 
@@ -162,6 +164,24 @@ Segurando o botão de ataque, o Pica-Pau bica sem parar, uma bicada atrás da ou
 ### Pular só ao apertar
 
 No original, segurar o botão de pulo faz o Pica-Pau pular de novo toda vez que pousa. Com esta opção, um novo pulo precisa de um novo aperto: solte o botão e aperte de novo.
+
+### Botão de ataque especial
+
+No jogo original, o ataque especial exige apertar dois botões juntos (A+B). Esta opção deixa você definir um botão só para ele: o Y do controle, por padrão (triângulo no PlayStation, a tecla A no teclado); dá para escolher X, Y, Z ou Mode do controle do Mega Drive. O jogo só tem o especial na segunda e na terceira fase; nas outras, A+B, e portanto este botão, não faz nada, como no original.
+
+### Botão para correr
+
+No original, o Pica-Pau corre quando você toca duas vezes para a frente. Esta opção dá um botão exclusivo para correr: segure B no controle (bola no PlayStation, Z no teclado) enquanto anda. O toque duplo continua funcionando.
+
+### Vibrar ao levar dano
+
+O controle vibra quando o Pica-Pau leva dano. Vem ligado.
+
+### Controle
+
+- A (xis no PlayStation) pula e X (quadrado) bica; LB e RB também bicam e pulam.
+- LT salva o estado e RT carrega (segure para carregar). Esses atalhos podem ser trocados no lançador.
+- Todos os botões podem ser trocados em Controls.
 
 ## Menu no jogo e lançador
 

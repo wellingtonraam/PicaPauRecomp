@@ -138,22 +138,24 @@ Shows the real frame rate (averaged over half a second) in the top-right corner,
 
 ## Gameplay improvements
 
-The game's most common complaints, fixed as options. Unlike the remaster, these change how the game plays, so they are all **off by default** and the original game is one click away. Turn them on:
+The game's most common complaints, fixed as options. Unlike the remaster, these change how the game plays, so they are all **off by default** (except the vibration) and the original game is one click away. Turn them on:
 - in the launcher (**Mods → Woody Woodpecker: gameplay**) before playing
 - or during the game: press **Esc** and open **Woody Woodpecker: gameplay**
 
-### Larger attack reach
+### Modern attack
 
-In the original, the peck only hits in a 5×5 pixel spot at the tip of the beak, while enemies are their whole sprite, so you have to walk into an enemy to hit it. With this option the peck hits a 15×15 pixel area at the beak. Only the peck grows: the area where Woody Woodpecker gets hurt and the enemies' areas stay the same.
+Fixes the collision mistakes of the old gameplay. In the original, the peck only hits in a 5×5 pixel spot at the tip of the beak, while enemies are their whole sprite, so you have to walk into an enemy to hit it. With this option the peck hits a 15×15 pixel area at the beak. Only the peck grows: the area where Woody Woodpecker gets hurt and the enemies' areas stay the same.
 
 ### Modern jump
 
-The original running jump throws Woody Woodpecker forward at more than twice his walking speed and then slows him down in the air, like a slingshot, and the pad barely matters once he leaves the ground. The modern jump works like Super Mario World:
-- in the air he moves while you hold a direction, stops when you let go and turns around when you reverse
-- releasing the jump button early gives a lower jump; holding it gives the full jump
-- the arc has a shorter pause at the top and a firmer fall
+Adapts Woody Woodpecker's jump to modern gameplay, in the style of Super Mario Bros. 3:
+- holding the button longer jumps higher; a quick tap gives a short hop
+- he rises slowly and falls fast
+- in the air you can steer and brake, and he keeps his speed when you let go
+- you can still jump a moment after walking off a ledge, and a press just before landing jumps as soon as he lands
+- each jump needs a new press
 
-A full jump keeps the original height and the original distance, so every gap and platform in the levels is still reachable as designed.
+On the ground he still walks the original way.
 
 ### Hold to attack
 
@@ -162,6 +164,24 @@ Holding the attack button keeps Woody Woodpecker pecking, one peck right after t
 ### Jump on press
 
 In the original, holding the jump button makes Woody Woodpecker jump again every time he lands. With this option a new jump needs a new press: release the button and press it again.
+
+### Special attack button
+
+In the original game the special attack needs two buttons pressed together (A+B). This option lets you pick one button that does it alone: the controller's Y button by default (triangle on PlayStation, the A key on the keyboard); X, Y, Z or Mode of the Mega Drive pad can be picked. The game only has the special in the second and third stages; elsewhere A+B, and so this button, does nothing, as in the original.
+
+### Run button
+
+In the original, Woody Woodpecker runs when you tap forward twice. This option gives running its own button: hold B on the controller (circle on PlayStation, Z on the keyboard) while walking. The double tap still works.
+
+### Vibrate on damage
+
+The controller vibrates when Woody Woodpecker is hit. It is on by default.
+
+### Controller
+
+- A (cross) jumps and X (square) pecks; LB and RB also peck and jump.
+- LT saves a state and RT loads it (hold to load). These shortcuts can be changed in the launcher.
+- Every button can be rebound under Controls.
 
 ## In-game menu and launcher
 

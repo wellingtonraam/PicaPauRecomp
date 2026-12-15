@@ -46,12 +46,16 @@ static void frame_post(uint64_t frame_count)
         if (fp) picapau_video_set_fps(atoi(fp) != 0);
         const char *rc = getenv("PICAPAU_REACH");     /* 0..1 = attack reach */
         if (rc) picapau_gameplay_set_reach(atoi(rc));
-        const char *jm = getenv("PICAPAU_JUMP");      /* 0..1 = jump feel */
-        if (jm) picapau_gameplay_set_jump(atoi(jm));
+        const char *jm = getenv("PICAPAU_JUMP");      /* 0/1 = modern jump */
+        if (jm) picapau_gameplay_set_jump(atoi(jm) != 0);
         const char *ap = getenv("PICAPAU_AUTOPECK");  /* 0/1 = hold to attack */
         if (ap) picapau_gameplay_set_autopeck(atoi(ap));
         const char *jp = getenv("PICAPAU_JUMPPRESS"); /* 0/1 = jump on press */
         if (jp) picapau_gameplay_set_jumppress(atoi(jp));
+        const char *sp = getenv("PICAPAU_SPECIAL");   /* 0..4 = special button */
+        if (sp) picapau_gameplay_set_special(atoi(sp));
+        const char *rb = getenv("PICAPAU_RUN");       /* 0/1 = run button */
+        if (rb) picapau_gameplay_set_run(atoi(rb) != 0);
     }
     if (every <= 0 || ++n % (unsigned)every) return;
     PicapauVideoStats s; picapau_video_stats(&s);
@@ -119,19 +123,23 @@ static void call_resume(uint32_t pc)
     recomp_call_addr(pc);
 }
 
-/* The adapter keeps no simulation state at the boundary (the gameplay hook's
- * only per-call flag is clear outside its routine); the payload is a tag. */
-static const char s_state_tag[8] = "PICAPAU1";
-static size_t state_size(void) { return sizeof s_state_tag; }
+/* The adapter's simulation state at the boundary: a tag, then the in-air
+ * state of the modern jump (the gameplay hook's other per-call flag is clear
+ * outside its routine). */
+static const char s_state_tag[8] = "PICAPAU2";
+static size_t state_size(void) { return sizeof s_state_tag + picapau_gameplay_state_size(); }
 static int state_save(void *data, size_t size)
 {
-    if (size != sizeof s_state_tag) return 0;
-    memcpy(data, s_state_tag, size); return 1;
+    if (size != state_size()) return 0;
+    memcpy(data, s_state_tag, sizeof s_state_tag);
+    picapau_gameplay_state_save((char *)data + sizeof s_state_tag);
+    return 1;
 }
 static int state_load(const void *data, size_t size, int apply)
 {
-    (void)apply;
-    return size == sizeof s_state_tag && !memcmp(data, s_state_tag, size);
+    if (size != state_size() || memcmp(data, s_state_tag, sizeof s_state_tag)) return 0;
+    if (apply) picapau_gameplay_state_load((const char *)data + sizeof s_state_tag);
+    return 1;
 }
 
 const GameSpec g_game_spec = {
@@ -151,10 +159,11 @@ const GameSpec g_game_spec = {
     .call_hblank = title_hblank,
     .on_frame_post = frame_post,
     .instruction_hook = picapau_gameplay_hook,
+    .input_remap = picapau_gameplay_input_remap,
     .netplay_config_image = picapau_gameplay_netplay_image,
     .netplay_config_adopt = picapau_gameplay_netplay_adopt,
     .menu_items = picapau_menu_items,
-    .menu_item_count = 16,
+    .menu_item_count = 19,
     .menu_save = picapau_options_menu_save,
     /* Save states: see the boundary notes above. Raw machine payloads are
      * only valid for the build that wrote them. */
