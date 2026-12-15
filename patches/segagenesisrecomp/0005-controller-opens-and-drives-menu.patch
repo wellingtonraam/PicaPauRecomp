@@ -1,0 +1,95 @@
+Runtime menu with a controller: a quick tap of Back/View (Select) opens it
+during play (a hold stays turbo, Back+R3/Back+RB stay shortcuts); in the
+menu the d-pad or left stick moves, A accepts, B goes back and Back/View
+closes. Closing from the pad keeps game input blocked until that pad
+is released.
+Applied to segagenesisrecomp 48acf69 by tools/dist/apply_patches.py.
+
+--- a/runner/main.c
++++ b/runner/main.c
+@@ -482,6 +482,77 @@
+     case SDLK_LEFT:return RECOMP_RUNTIME_UI_INPUT_LEFT; case SDLK_RIGHT:return RECOMP_RUNTIME_UI_INPUT_RIGHT;
+     case SDLK_RETURN:case SDLK_SPACE:return RECOMP_RUNTIME_UI_INPUT_ACCEPT; case SDLK_ESCAPE:case SDLK_AC_BACK:return RECOMP_RUNTIME_UI_INPUT_BACK; default:return -1; }
+ }
++/* Controller in the menu: d-pad or left stick moves, A accepts, B goes
++ * back, Back/View (Select) closes. A quick tap of Back/View opens
++ * it during play; holding Back stays the turbo key and Back+R3 / Back+RB
++ * stay their shortcuts, so a hold or a combination does not open it. */
++static int runtime_ui_pad_button(int b) {
++    switch (b) { case SDL_CONTROLLER_BUTTON_DPAD_UP:return RECOMP_RUNTIME_UI_INPUT_UP;
++    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:return RECOMP_RUNTIME_UI_INPUT_DOWN;
++    case SDL_CONTROLLER_BUTTON_DPAD_LEFT:return RECOMP_RUNTIME_UI_INPUT_LEFT;
++    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:return RECOMP_RUNTIME_UI_INPUT_RIGHT;
++    case SDL_CONTROLLER_BUTTON_A:return RECOMP_RUNTIME_UI_INPUT_ACCEPT;
++    case SDL_CONTROLLER_BUTTON_B:return RECOMP_RUNTIME_UI_INPUT_BACK;
++    case SDL_CONTROLLER_BUTTON_BACK:return RECOMP_RUNTIME_UI_INPUT_TOGGLE;
++    default:return -1; }
++}
++/* Returns 1 when the event belonged to the controller menu handling.
++ * Closing the menu from the pad keeps the game's input blocked until every
++ * button of that pad is up, so the A or Back that closed it does not also
++ * reach the game. */
++static int s_pad_release_block;
++static int pad_any_button(SDL_JoystickID which) {
++    SDL_GameController *c = SDL_GameControllerFromInstanceID(which);
++    for (int b = 0; c && b < SDL_CONTROLLER_BUTTON_MAX; ++b)
++        if (SDL_GameControllerGetButton(c, (SDL_GameControllerButton)b)) return 1;
++    return 0;
++}
++static int runtime_ui_pad_event(const SDL_Event *ev) {
++    static Uint32 back_down_at; static int back_clean, stick_x, stick_y;
++    RecompRuntimeUi *ui = s_runtime_ui.ui;
++    const int open = recomp_runtime_ui_is_open(ui);
++    if (s_pad_release_block && ev->type == SDL_CONTROLLERDEVICEREMOVED) {
++        s_pad_release_block = 0; input_set_gameplay_blocked(open); return 0;
++    }
++    if (s_pad_release_block && ev->type == SDL_CONTROLLERBUTTONUP && !open &&
++        !pad_any_button(ev->cbutton.which)) {
++        s_pad_release_block = 0; input_set_gameplay_blocked(0); return 1;
++    }
++    if (ev->type == SDL_CONTROLLERBUTTONDOWN || ev->type == SDL_CONTROLLERBUTTONUP) {
++        const int down = ev->type == SDL_CONTROLLERBUTTONDOWN;
++        if (open) {
++            back_clean = 0;
++            int k = runtime_ui_pad_button(ev->cbutton.button);
++            if (k >= 0 && (down || k != RECOMP_RUNTIME_UI_INPUT_TOGGLE))
++                recomp_runtime_ui_handle_input(ui, k, down, 0);
++            if (!recomp_runtime_ui_is_open(ui) && pad_any_button(ev->cbutton.which)) {
++                s_pad_release_block = 1; input_set_gameplay_blocked(1);
++            }
++            return 1;
++        }
++        if (s_pad_release_block) return 1;
++        if (ev->cbutton.button == SDL_CONTROLLER_BUTTON_BACK) {
++            if (down) { back_down_at = SDL_GetTicks(); back_clean = 1; }
++            else if (back_clean && SDL_GetTicks() - back_down_at < 350) {
++                back_clean = 0; cancel_load_hold(); recomp_runtime_ui_open(ui); return 1;
++            }
++        } else if (down) back_clean = 0;
++        return 0;
++    }
++    if (ev->type == SDL_CONTROLLERAXISMOTION && open &&
++        (ev->caxis.axis == SDL_CONTROLLER_AXIS_LEFTX || ev->caxis.axis == SDL_CONTROLLER_AXIS_LEFTY)) {
++        int *st = ev->caxis.axis == SDL_CONTROLLER_AXIS_LEFTX ? &stick_x : &stick_y;
++        int v = ev->caxis.value > 20000 ? 1 : ev->caxis.value < -20000 ? -1 : 0;
++        if (v != *st && (v || abs(ev->caxis.value) < 12000)) {
++            if (v) recomp_runtime_ui_handle_input(ui, ev->caxis.axis == SDL_CONTROLLER_AXIS_LEFTX ?
++                (v > 0 ? RECOMP_RUNTIME_UI_INPUT_RIGHT : RECOMP_RUNTIME_UI_INPUT_LEFT) :
++                (v > 0 ? RECOMP_RUNTIME_UI_INPUT_DOWN : RECOMP_RUNTIME_UI_INPUT_UP), 1, 0);
++            *st = v;
++        }
++        return 1;
++    }
++    return 0;
++}
+ #endif
+ 
+ #if defined(RECOMP_RUNTIME_UI_HAS_POINTER)
+@@ -3937,6 +4008,7 @@
+ #if RECOMP_LAUNCHER
+             if (recomp_runtime_ui_is_open(s_runtime_ui.ui))
+                 (void)gamepad_consume_quickload();
++            if (runtime_ui_pad_event(&ev)) continue;
+             if (ev.type == SDL_KEYDOWN && (ev.key.keysym.sym == SDLK_ESCAPE || ev.key.keysym.sym == SDLK_AC_BACK) && !recomp_runtime_ui_is_open(s_runtime_ui.ui)) {
+                 cancel_load_hold();
+                 recomp_runtime_ui_open(s_runtime_ui.ui); continue;

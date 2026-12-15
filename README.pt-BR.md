@@ -185,12 +185,13 @@ O controle vibra quando o Pica-Pau leva dano. Vem ligado.
 
 ## Menu no jogo e lançador
 
-- Aperte **Esc** a qualquer momento para abrir o menu, com estas seções:
+- Aperte **Esc** a qualquer momento para abrir o menu (no controle, toque em **Back/View**, o Select), com estas seções:
   - Display, Graphics, Audio e System
   - Controls (remapeamento de teclado e controle)
   - Save states
   - Pica-Pau: remaster
   - Pica-Pau: jogabilidade
+- No controle: direcional ou analógico esquerdo para navegar, A para confirmar, B para voltar, Back/View para fechar.
 - As mudanças valem na hora.
 - O lançador que abre antes do jogo tem as mesmas opções, além de tamanho da janela, tela cheia, escala inteira ou suave, e o Widescreen.
 - Idioma: escolha na caixa **Idioma / Language**, embaixo no lançador (Automático, Português ou English). Automático segue o Windows: português quando o Windows está em português, inglês nos outros idiomas. A escolha fica salva no `picapau.ini`.

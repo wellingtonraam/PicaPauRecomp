@@ -2,7 +2,23 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.4
+### What's new in 1.1.5
+**Gameplay** (options under **Mods → Woody Woodpecker: gameplay**, or **Esc** during the game):
+- **Modern jump, redone:** now in the style of Super Mario Bros. 3. Hold the button longer to jump higher, he rises slowly and falls fast, you can steer and brake in the air, jump just after leaving a ledge, and a press just before landing jumps on landing. The old Super Mario World style jump is gone.
+- **Modern attack** (was Larger attack reach): fixes the collision mistakes of the old gameplay; the peck reaches enemies in front of the beak.
+- **Special attack button:** one button does the special attack, which the original game needs A and B pressed together for (Y on the controller by default).
+- **Run button:** hold B while walking to run, instead of tapping forward twice.
+- **Vibrate on damage:** the controller vibrates when Woody Woodpecker is hit. On by default.
+
+**Controller**
+- New layout: A jumps and X pecks; LB and RB also peck and jump. Save and load state moved to LT and RT. Existing settings are moved once; any later change under Controls is kept.
+- The menu works with a controller: tap Back/View (Select) to open it, d-pad or left stick to move, A to accept, B to go back.
+
+**Menu**
+- Long option descriptions are shown in full, over several lines, and an arrow shows when more options are below.
+- Accented letters show as plain letters instead of disappearing.
+
+### New in 1.1.4
 - **Save states fixed:** loading a state no longer breaks the game. A save is now taken at the end of a gameplay frame, the only point the game can safely resume from, so it can take a moment and only works during play. Loading puts you back exactly where you saved. States saved with older versions can't be loaded; save again.
 
 ### New in 1.1.3

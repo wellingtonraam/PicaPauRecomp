@@ -185,12 +185,13 @@ The controller vibrates when Woody Woodpecker is hit. It is on by default.
 
 ## In-game menu and launcher
 
-- Press **Esc** at any time to open the menu, with these sections:
+- Press **Esc** at any time to open the menu (on a controller, tap **Back/View**, the Select button), with these sections:
   - Display, Graphics, Audio and System
   - Controls (keyboard and controller remapping)
   - Save states
   - Woody Woodpecker: remaster
   - Woody Woodpecker: gameplay
+- On a controller: d-pad or left stick to move, A to accept, B to go back, Back/View to close.
 - Changes apply immediately.
 - The launcher that opens before the game has the same options, plus window size, full screen, integer or smooth scaling, and Widescreen.
 - Language: pick it in the **Idioma / Language** box at the bottom of the launcher (Auto, Português or English). Auto follows Windows: Brazilian Portuguese when Windows is in Portuguese, English otherwise. The choice is saved in `picapau.ini`.
