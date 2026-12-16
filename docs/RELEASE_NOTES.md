@@ -2,7 +2,13 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.5
+### What's new in 1.1.6
+**Gameplay**
+- **Hold to attack:** holding the attack button next to an enemy no longer makes Woody Woodpecker immune until the button is released. The peck is cut short as soon as an enemy touches him, the hit lands at once, and the pecks go on while the button is held.
+- **Modern jump:** a running jump can now be steered too. Holding back brakes and turns him in the air; before, the running speed was too high for the air brake to show.
+- **Vibrate on damage:** some controllers can't vibrate in the mode they are connected in (an 8BitDo Ultimate 2C over Bluetooth, for one). Connect those with the USB receiver or a cable, in X-input mode. The log now says so when a controller refuses to vibrate.
+
+### New in 1.1.5
 **Gameplay** (options under **Mods → Woody Woodpecker: gameplay**, or **Esc** during the game):
 - **Modern jump, redone:** now in the style of Super Mario Bros. 3. Hold the button longer to jump higher, he rises slowly and falls fast, you can steer and brake in the air, jump just after leaving a ledge, and a press just before landing jumps on landing. The old Super Mario World style jump is gone.
 - **Modern attack** (was Larger attack reach): fixes the collision mistakes of the old gameplay; the peck reaches enemies in front of the beak.

@@ -80,6 +80,9 @@
 #define PAD_B        0x10u
 #define PAD_PRESSED  0xFFC88Bu
 #define OBJ_PECK_WAIT 56
+#define OBJ_ACTION   85          /* byte: current action, 9 = peck, 12 = hurt */
+#define ACTION_PECK  9
+#define OBJ_CONTACT  94          /* byte: 1 = a harmful enemy touches him */
 #define SITE_INPUT_IN  0x00572Cu
 #define SITE_INPUT_OUT 0x005A40u
 #define PAD_A        0x40u
@@ -127,6 +130,19 @@ int picapau_gameplay_rumble(void) { return s_rumble; }
  * reset upward on a new life or stage. A drop rumbles the first player's
  * controller, or every open controller when none is assigned yet. */
 #define OBJ_HEALTH 63
+/* Some pads have no rumble in the mode they are connected in (an 8BitDo
+ * Ultimate 2C over Bluetooth, for one): say so once in the log. */
+static void rumble_pad(SDL_GameController *gc)
+{
+    static SDL_JoystickID warned = -1;
+    if (SDL_GameControllerRumble(gc, 0xC000, 0xFFFF, 250) == 0) return;
+    SDL_JoystickID jid = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(gc));
+    if (jid == warned) return;
+    warned = jid;
+    fprintf(stderr, "[PICAPAU-RUMBLE] %s: no rumble in this connection mode (%s)\n",
+            SDL_GameControllerName(gc) ? SDL_GameControllerName(gc) : "controller", SDL_GetError());
+}
+
 static void rumble_on_damage(uint32_t obj)
 {
     static int last = -1;
@@ -138,11 +154,11 @@ static void rumble_on_damage(uint32_t obj)
     uint32_t inst = g_input_map.p[0].gamepad_instance;
     if (inst) {
         SDL_GameController *gc = SDL_GameControllerFromInstanceID((SDL_JoystickID)(inst - 1));
-        if (gc) { SDL_GameControllerRumble(gc, 0xC000, 0xFFFF, 250); return; }
+        if (gc) { rumble_pad(gc); return; }
     }
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
         SDL_GameController *gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-        if (gc) SDL_GameControllerRumble(gc, 0xC000, 0xFFFF, 250);
+        if (gc) rumble_pad(gc);
     }
 }
 
@@ -257,9 +273,10 @@ static void log_jump(uint32_t obj)
  *     otherwise 5/16 px (asymmetric gravity: slow rise, fast fall).
  *     The step is capped at 4 px a frame.
  *   Air control: holding the way he moves accelerates by 14/256 up to
- *     1.5 px a frame (a faster take-off speed is kept, there is no air
- *     drag); holding the other way brakes by 32/256 (skid); no direction
- *     keeps the speed.
+ *     1.5 px a frame (a faster take-off speed is kept, up to the 4 px step
+ *     cap, there is no air drag); holding the other way brakes by 32/256
+ *     (skid) plus 1/6 of any speed above 1.5 px, so a running jump turns
+ *     too; no direction keeps the speed.
  *   Coyote time: a jump still starts up to COYOTE frames after walking off
  *     a ledge. Jump buffer: a press up to BUFFER frames before landing
  *     jumps on the landing frame.
@@ -275,6 +292,7 @@ static void log_jump(uint32_t obj)
 #define MJ_SLOW_UNTIL (-512)   /* slow gravity only while faster than -2 px */
 #define MJ_MAX_FALL   1024     /* 4 px */
 #define MJ_TOP_SPEED   384     /* 1.5 px */
+#define MJ_MAX_STEP_X 1024     /* 4 px */
 #define MJ_ACCEL        14
 #define MJ_SKID         32
 #define MJ_COYOTE        6
@@ -332,6 +350,10 @@ static void mj_frame(uint32_t o)
     int launch_now = 0;
     if (takeoff) {                         /* new jump from the ground */
         m->dx = (int16_t)(m->ground_vx * 8); m->fx = 0;
+        /* the step is capped at 4 px anyway; a larger speed only hid the
+         * first frames of braking */
+        if (m->dx > MJ_MAX_STEP_X) m->dx = MJ_MAX_STEP_X;
+        if (m->dx < -MJ_MAX_STEP_X) m->dx = -MJ_MAX_STEP_X;
         mj_launch(m, y);
         launch_now = 1;
     } else if (m->active == 2) {           /* knockback: the game's */
@@ -354,13 +376,18 @@ static void mj_frame(uint32_t o)
 
     /* advance by the current speed (a new jump moves at once) */
     int vstep_speed = m->dy;
-    int t = m->fx + (m->dx > 1024 ? 1024 : m->dx < -1024 ? -1024 : m->dx);
+    int t = m->fx + (m->dx > MJ_MAX_STEP_X ? MJ_MAX_STEP_X : m->dx < -MJ_MAX_STEP_X ? -MJ_MAX_STEP_X : m->dx);
     int xstep = t >> 8; m->fx = (uint8_t)t;
 
     /* air control */
     if (dir) {
         int ad = abs(m->dx);
-        if ((m->dx > 0 && dir < 0) || (m->dx < 0 && dir > 0)) m->dx += dir * MJ_SKID;
+        if ((m->dx > 0 && dir < 0) || (m->dx < 0 && dir > 0)) {
+            /* A running take-off is far above the top speed: brake that
+             * excess hard, so holding back turns a running jump too. */
+            int excess = ad > MJ_TOP_SPEED ? ad - MJ_TOP_SPEED : 0;
+            m->dx += dir * (MJ_SKID + excess / 6);
+        }
         else if (ad < MJ_TOP_SPEED) m->dx += dir * MJ_ACCEL;
     }
     /* gravity: slow while held and still rising fast */
@@ -440,6 +467,14 @@ int picapau_gameplay_hook(uint32_t pc)
         return 0;
     }
     if (pc == SITE_INPUT_OUT) {
+        /* Hold to attack chains pecks with no pause, and the game applies
+         * a hit only outside a peck ($005206 skips it while the state is 9),
+         * so Pica-Pau took no damage until B was released. When an enemy
+         * touches him (+94 == 1) the peck is dropped for this frame: the
+         * hit lands at once, the next frame pecks again. */
+        if (s_autopeck && g_cpu.A[5] == OBJ_PLAYER && (g_cpu.D[7] & 0xFF) == ACTION_PECK &&
+            m68k_read8(OBJ_PLAYER + OBJ_CONTACT) == 1)
+            g_cpu.D[7] &= ~0xFFu;
         input_out();
         return 0;
     }
