@@ -12,14 +12,14 @@
  *            frame bounds ($00C082), then runs the object's update.
  *   $0046E0  box-vs-box test between Pica-Pau's objects and the others;
  *            the hit is resolved by the per-type handler table at $0104AA.
- *   $00635A  update of the peck object Pica-Pau spawns at the beak tip:
- *            it shrinks the peck's box to 5x5 px (11x11 while $FF0034 is
- *            set) near the beak. At $00653E the box is final.
+ *   $00635A  Pica-Pau's own state 9 (peck): it shrinks his box to 5x5 px
+ *            (11x11 while $FF0034 is set) at the beak. At $00653E the box
+ *            is final. There is no separate peck object.
  * Enemy boxes are their whole sprite rectangle (typically 16-32 px), so the
  * 5x5 peck has to overlap the sprite itself: "you have to walk into them".
  *
- * Attack reach widens only the peck object's box, at $00653E. Pica-Pau's own
- * box (the one enemies hit) and every enemy box are left untouched.
+ * Attack reach widens that box at $00653E, only on frames where the peck can
+ * hit. His normal box and every enemy box are left untouched.
  *
  *   $0041BE  Pica-Pau's physics. Each frame vy (+$34, 1/8 px) gets the ROM
  *            gravity word $010430 (= 3) at $00423E, then moves vy/8 px,
@@ -83,6 +83,13 @@
 #define OBJ_ACTION   85          /* byte: current action, 9 = peck, 12 = hurt */
 #define ACTION_PECK  9
 #define OBJ_CONTACT  94          /* byte: 1 = a harmful enemy touches him */
+#define OBJ_HARM     97          /* byte: harmful this frame (peck or enemy) */
+#define OBJ_FACING   82          /* byte: 0 right, 1 left */
+#define OBJ_POSE     88          /* byte: animation, 14/15 = peck up/down */
+#define OBJ_TOUCH    30          /* word: non-zero = touching another object */
+#define OBJ_TOUCHED  10          /* long: that object */
+#define OBJ_SIZE     0x6Eu
+#define OBJ_ACTIVE   0xFF0E80u   /* byte per slot */
 #define SITE_INPUT_IN  0x00572Cu
 #define SITE_INPUT_OUT 0x005A40u
 #define PAD_A        0x40u
@@ -194,17 +201,19 @@ static void widen_peck(uint32_t obj)
     int x = rdw(obj + OBJ_BOX_X), y = rdw(obj + OBJ_BOX_Y);
     int w = rdw(obj + OBJ_BOX_W), h = rdw(obj + OBJ_BOX_H);
     if (w < 0 || h < 0 || w > 64 || h > 64) return;   /* not a peck box */
-    /* Attack direction: from the centre of Pica-Pau's box to the peck. */
-    int px = rdw(OBJ_PLAYER + OBJ_BOX_X) + rdw(OBJ_PLAYER + OBJ_BOX_W) / 2;
-    int py = rdw(OBJ_PLAYER + OBJ_BOX_Y) + rdw(OBJ_PLAYER + OBJ_BOX_H) / 2;
-    int dx = x + w / 2 - px, dy = y + h / 2 - py;
+    /* Attack direction, read the way $00646E places the box: pose +88 is
+     * 14 = up, 15 = down, else sideways; +82 non-zero = facing left. (The
+     * peck is Pica-Pau's own box in state 9, so it has no offset from him.) */
+    int pose = m68k_read8(obj + OBJ_POSE), left = m68k_read8(obj + OBJ_FACING) != 0;
+    int dx = 0, dy = 0;
+    if (pose == 14) dy = -1; else if (pose == 15) dy = 1; else dx = left ? -1 : 1;
     int f = k_reach[s_reach].fwd, b = k_reach[s_reach].back, s = k_reach[s_reach].side;
     int x0 = x, y0 = y, x1 = x + w, y1 = y + h;
-    if (abs(dx) >= abs(dy)) {            /* sideways peck */
-        if (dx >= 0) { x0 -= b; x1 += f; } else { x0 -= f; x1 += b; }
+    if (dx) {                            /* sideways peck */
+        if (dx > 0) { x0 -= b; x1 += f; } else { x0 -= f; x1 += b; }
         y0 -= s; y1 += s;
     } else {                             /* peck up or down */
-        if (dy >= 0) { y0 -= b; y1 += f; } else { y0 -= f; y1 += b; }
+        if (dy > 0) { y0 -= b; y1 += f; } else { y0 -= f; y1 += b; }
         x0 -= s; x1 += s;
     }
     m68k_write16(obj + OBJ_BOX_X, (uint16_t)x0);
@@ -460,6 +469,38 @@ static void input_out(void)
     s_masked = 0;
 }
 
+/* 1 when last frame's peck beat the enemy it touched. The collision copies
+ * the enemy's +97 into +94 before the enemy's own update sees the peck and
+ * clears +97, so on the frame of the hit +94 is 1 for a beaten enemy too. */
+static int peck_beat_enemy(void)
+{
+    if (!m68k_read8(OBJ_PLAYER + OBJ_HARM) || !m68k_read16(OBJ_PLAYER + OBJ_TOUCH)) return 0;
+    uint32_t e = m68k_read32(OBJ_PLAYER + OBJ_TOUCHED) & 0xFFFFFFu;
+    if (e <= OBJ_PLAYER || e >= OBJ_PLAYER + 30 * OBJ_SIZE) return 0;
+    return !m68k_read8(OBJ_ACTIVE + (e - OBJ_PLAYER) / OBJ_SIZE) || !m68k_read8(e + OBJ_HARM);
+}
+
+/* $005A40, Pica-Pau's next state is in D7: contact with an enemy (+94 == 1)
+ * while he pecks.
+ *   The peck beat the enemy: no damage, the contact is dropped.
+ *   Hold to attack chains pecks with no pause, and the game applies a hit
+ * only outside a peck ($005206 skips it while the state is 9), so Pica-Pau
+ * took no damage until B was released. The peck is dropped for this frame:
+ * the hit lands at once and the next frame pecks again. The first two frames
+ * of a peck cannot hit yet (+97 is 0), so the choice waits for them. */
+static void peck_contact(void)
+{
+    if (m68k_read8(OBJ_PLAYER + OBJ_CONTACT) != 1) return;
+    int pecking = m68k_read8(OBJ_PLAYER + OBJ_ACTION) == ACTION_PECK;
+    if (pecking && peck_beat_enemy()) {
+        m68k_write8(OBJ_PLAYER + OBJ_CONTACT, 0);
+        return;
+    }
+    if (!s_autopeck || (g_cpu.D[7] & 0xFF) != ACTION_PECK) return;
+    if (pecking && !m68k_read8(OBJ_PLAYER + OBJ_HARM)) return;
+    g_cpu.D[7] &= ~0xFFu;
+}
+
 int picapau_gameplay_hook(uint32_t pc)
 {
     if (pc == SITE_INPUT_IN) {
@@ -467,14 +508,7 @@ int picapau_gameplay_hook(uint32_t pc)
         return 0;
     }
     if (pc == SITE_INPUT_OUT) {
-        /* Hold to attack chains pecks with no pause, and the game applies
-         * a hit only outside a peck ($005206 skips it while the state is 9),
-         * so Pica-Pau took no damage until B was released. When an enemy
-         * touches him (+94 == 1) the peck is dropped for this frame: the
-         * hit lands at once, the next frame pecks again. */
-        if (s_autopeck && g_cpu.A[5] == OBJ_PLAYER && (g_cpu.D[7] & 0xFF) == ACTION_PECK &&
-            m68k_read8(OBJ_PLAYER + OBJ_CONTACT) == 1)
-            g_cpu.D[7] &= ~0xFFu;
+        if (g_cpu.A[5] == OBJ_PLAYER && (s_autopeck || s_reach != PICAPAU_REACH_ORIGINAL)) peck_contact();
         input_out();
         return 0;
     }
@@ -495,7 +529,9 @@ int picapau_gameplay_hook(uint32_t pc)
     if (pc == SITE_PECK_BOX) {
         uint32_t peck = g_cpu.A[5];
         log_targets(peck);
-        if (s_reach != PICAPAU_REACH_ORIGINAL) widen_peck(peck);
+        /* Not in the first two frames: that box cannot hit yet, it can only
+         * be touched, so a wider one just got Pica-Pau hurt. */
+        if (s_reach != PICAPAU_REACH_ORIGINAL && m68k_read8(peck + OBJ_HARM)) widen_peck(peck);
     }
     return 0;   /* the original instruction still runs */
 }

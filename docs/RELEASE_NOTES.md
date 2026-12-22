@@ -2,7 +2,12 @@ The native PC version of the Brazilian Mega Drive game *Férias Frustradas do Pi
 
 **You need your own dump of the original cartridge** (Brazil, `GM T-274016-00`, 1 MB, CRC32 `7B2E416D`). No ROM and no code generated from it is included.
 
-### What's new in 1.1.6
+### What's new in 1.1.7
+**Gameplay**
+- **Hold to attack:** Woody Woodpecker no longer takes damage from an enemy his peck has just beaten, such as the mole in the first stage. This came in with 1.1.6. Enemies he did not hit still hurt him.
+- **Modern attack:** the longer reach now goes the way he pecks. It used to go to the right even when he faced left or pecked up or down. It also no longer makes him touch enemies in the first instant of a peck, before the peck can hit.
+
+### New in 1.1.6
 **Gameplay**
 - **Hold to attack:** holding the attack button next to an enemy no longer makes Woody Woodpecker immune until the button is released. The peck is cut short as soon as an enemy touches him, the hit lands at once, and the pecks go on while the button is held.
 - **Modern jump:** a running jump can now be steered too. Holding back brakes and turns him in the air; before, the running speed was too high for the air brake to show.
